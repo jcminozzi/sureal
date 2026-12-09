@@ -21,3 +21,13 @@ export const CATEGORIES: Category[] = [
 
 export const EXPENSE_CATEGORIES = CATEGORIES.filter((category) => category.type === 'expense');
 export const INCOME_CATEGORIES = CATEGORIES.filter((category) => category.type === 'income');
+
+const COLORS_BY_LABEL: Record<string, string> = Object.fromEntries(
+  CATEGORIES.map((category) => [category.label, category.color]),
+);
+
+export function getCategoryColor(label: string): string {
+  if (COLORS_BY_LABEL[label]) return COLORS_BY_LABEL[label];
+  if (label === 'Empréstimo recebido') return '#2f806c';
+  return '#0d9479';
+}

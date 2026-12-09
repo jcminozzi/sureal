@@ -54,9 +54,21 @@ function EmptyState({ title, text, action }: { title: string; text: string; acti
   );
 }
 
-function TransactionItem({ transaction, cardName, hidden, onEdit, onDelete, onToggleStatus }: {
+function BrandEmblem() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 64 64" fill="none">
+        <path d="M15 41c4 5 10 8 18 8 10 0 17-5 17-12.5 0-6.5-5.2-9.8-14.8-11.8l-4.2-.9c-5.6-1.2-8.2-2.9-8.2-5.8 0-3.4 3.5-5.8 9-5.8 5.2 0 9.5 1.8 13 5.2" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="49" cy="17" r="4.5" fill="#06221b" opacity="0.72" />
+      </svg>
+    </span>
+  );
+}
+
+function TransactionItem({ transaction, cardName, cardColor, hidden, onEdit, onDelete, onToggleStatus }: {
   transaction: Transaction;
   cardName?: string;
+  cardColor?: string;
   hidden: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -65,10 +77,21 @@ function TransactionItem({ transaction, cardName, hidden, onEdit, onDelete, onTo
   const isIncome = transaction.type === 'income';
   return (
     <article className="transaction-row">
-      <div className="transaction-row__category" aria-hidden="true"><CategoryIcon label={transaction.categoryLabel} /></div>
+      <div className="transaction-row__category" aria-hidden="true"><CategoryIcon label={transaction.categoryLabel} size={18} tinted /></div>
       <button className="transaction-row__main" onClick={onEdit} aria-label={`Editar ${transaction.description}`}>
         <strong>{transaction.description || transaction.categoryLabel}</strong>
-        <span>{formatDate(transaction.date)} · {transaction.categoryLabel}{cardName ? ` · ${cardName}` : ''}{transaction.installment ? ` · ${transaction.installment}` : ''}{transaction.splitPart ? ` · parte ${transaction.splitPart}` : ''}{transaction.interestRateMonthly ? ` · ${transaction.interestRateMonthly}% a.m.` : ''}</span>
+        <span>
+          {formatDate(transaction.date)} · {transaction.categoryLabel}
+          {cardName && (
+            <em className="tx-meta-pill">
+              <i className="tx-meta-dot" style={{ background: cardColor ?? 'var(--brand)' }} />
+              {cardName}
+            </em>
+          )}
+          {transaction.installment && <em className="tx-meta-pill">{transaction.installment}</em>}
+          {transaction.splitPart && <em className="tx-meta-pill">parte {transaction.splitPart}</em>}
+          {transaction.interestRateMonthly ? ` · ${transaction.interestRateMonthly}% a.m.` : ''}
+        </span>
       </button>
       <button className={`status-pill ${transaction.status === 'paid' ? 'is-paid' : 'is-pending'}`} onClick={onToggleStatus} aria-label={`${transaction.description}: ${transaction.status === 'paid' ? 'marcar como pendente' : transaction.type === 'income' ? 'marcar como recebido' : 'marcar como pago'}`}>
         {transaction.status === 'paid' ? <Check size={13} /> : <CalendarClock size={13} />}
@@ -96,7 +119,7 @@ function BudgetRow({ category, amount, spent, hidden, onSave }: {
   const isOver = amount > 0 && spent > amount;
   return (
     <article className={`budget-row ${isOver ? 'is-over' : ''}`}>
-      <div className="budget-row__title"><span aria-hidden="true"><CategoryIcon label={category.label} size={21} /></span><div><strong>{category.label}</strong><small>{amount > 0 ? `${formatCurrency(spent, hidden)} de ${formatCurrency(amount, hidden)}` : `${formatCurrency(spent, hidden)} gastos neste mês`}</small></div></div>
+      <div className="budget-row__title"><span aria-hidden="true"><CategoryIcon label={category.label} size={20} tinted /></span><div><strong>{category.label}</strong><small>{amount > 0 ? `${formatCurrency(spent, hidden)} de ${formatCurrency(amount, hidden)}` : `${formatCurrency(spent, hidden)} gastos neste mês`}</small></div></div>
       <div className="budget-row__meter" aria-label={amount > 0 ? `${percentage}% do limite usado` : 'Sem limite definido'}><span style={{ width: `${Math.min(100, percentage)}%`, background: category.color }} /></div>
       <form className="budget-row__editor" onSubmit={(event) => { event.preventDefault(); onSave(parseMoneyInput(value)); }}><span>R$</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Sem limite" aria-label={`Limite para ${category.label}`} /><button className="button button--small" type="submit">Salvar</button></form>
       {isOver && <small className="budget-row__warning">Limite ultrapassado em {formatCurrency(spent - amount, hidden)}</small>}
@@ -176,7 +199,7 @@ export function FinanceApp() {
   );
   const categorySpending = useMemo(() => getCategorySpending(monthlyTransactions), [monthlyTransactions]);
 
-  const cardsById = useMemo(() => Object.fromEntries(store.cards.map((card) => [card.id, card.bankName])), [store.cards]);
+  const cardsById = useMemo(() => Object.fromEntries(store.cards.map((card) => [card.id, card])), [store.cards]);
   const filteredTransactions = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR');
     return [...(allMonths ? store.transactions : monthlyTransactions)]
@@ -302,7 +325,7 @@ export function FinanceApp() {
   };
 
   if (!store.hasHydrated) {
-    return <main className="app-loading"><span className="brand-mark">sR</span><p>Organizando sua vida financeira…</p></main>;
+    return <main className="app-loading"><BrandEmblem /><p>Organizando sua vida financeira…</p></main>;
   }
 
   const navItems: { id: View; label: string; icon: React.ReactNode }[] = [
@@ -318,7 +341,7 @@ export function FinanceApp() {
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
       <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">sR</span><span><strong className="brand-wordmark">sur<span className="brand-real">Real</span></strong><small>Inteligência financeira</small></span></div>
+        <div className="brand"><BrandEmblem /><span><strong className="brand-wordmark">sur<span className="brand-real">Real</span></strong><small>Inteligência financeira</small></span></div>
         <span className="nav-caption">Seu dinheiro</span>
         <nav aria-label="Navegação principal">{navItems.map((item) => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'is-active' : ''} onClick={() => setView(item.id)}>{item.icon}<span>{item.label}</span>{view === item.id && <span className="nav-active-dot" />}</button>)}</nav>
         <span className="nav-caption nav-caption--tools">Organizar</span>
@@ -353,7 +376,10 @@ export function FinanceApp() {
             onTransactions={navigateToTransactions}
             onPayInvoice={payCardInvoice}
             onEdit={(transaction) => { setEditingTransaction(transaction); setTransactionModal(true); }}
-            renderTransaction={(transaction) => <TransactionItem key={transaction.id} transaction={transaction} cardName={cardsById[transaction.cardId ?? '']} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />} />}
+            renderTransaction={(transaction) => {
+              const card = transaction.cardId ? cardsById[transaction.cardId] : undefined;
+              return <TransactionItem key={transaction.id} transaction={transaction} cardName={card?.bankName} cardColor={card?.accentColor} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />;
+            }} />}
 
           {view === 'transactions' && (
             <section className="panel transactions-panel">
@@ -389,7 +415,10 @@ export function FinanceApp() {
                   {hasActiveFilters && <button className="text-button" onClick={clearFilters}><X size={14} /> Limpar filtros</button>}
                 </div>
               )}
-              {filteredTransactions.length === 0 ? <EmptyState title="Nada encontrado" text={allMonths ? 'Tente mudar os filtros ou a busca no histórico.' : monthlyTransactions.length === 0 ? 'Este mês ainda não tem lançamentos.' : 'Tente mudar os filtros ou a busca.'} action={hasActiveFilters ? <button className="button button--secondary" onClick={clearFilters}>Limpar filtros</button> : monthlyTransactions.length === 0 ? <button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar lançamento</button> : undefined} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => <TransactionItem key={transaction.id} transaction={transaction} cardName={transaction.cardId ? cardsById[transaction.cardId] : undefined} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />)}</div>}
+              {filteredTransactions.length === 0 ? <EmptyState title="Nada encontrado" text={allMonths ? 'Tente mudar os filtros ou a busca no histórico.' : monthlyTransactions.length === 0 ? 'Este mês ainda não tem lançamentos.' : 'Tente mudar os filtros ou a busca.'} action={hasActiveFilters ? <button className="button button--secondary" onClick={clearFilters}>Limpar filtros</button> : monthlyTransactions.length === 0 ? <button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar lançamento</button> : undefined} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => {
+                const card = transaction.cardId ? cardsById[transaction.cardId] : undefined;
+                return <TransactionItem key={transaction.id} transaction={transaction} cardName={card?.bankName} cardColor={card?.accentColor} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />;
+              })}</div>}
             </section>
           )}
 

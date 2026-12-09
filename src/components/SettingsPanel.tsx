@@ -147,8 +147,28 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
           </section>}
 
           {section === 'cards' && <section className="settings-section">
-            <div className="settings-section__title"><CreditCard size={20} /><div><h3>Cartões</h3><p>Use cartões para lançar compras, acompanhar faturas e controlar limites.</p></div></div>
-            <label className="field"><span>Banco ou cartão</span><select value={selectedPresetId} onChange={(event) => { setSelectedPresetId(event.target.value); setBankName(CARD_PRESETS.find((preset) => preset.id === event.target.value)?.name ?? ''); }}><option value="">Selecione para adicionar</option>{CARD_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}<option value="custom">Outro cartão</option></select></label>
+            <div className="settings-section__title"><CreditCard size={20} /><div><h3>Cartões</h3><p>Escolha um banco abaixo ou personalize seu cartão para acompanhar faturas e limites.</p></div></div>
+            <div className="card-presets" role="group" aria-label="Modelos rápidos de cartões">
+              {CARD_PRESETS.map((preset) => (
+                <button
+                  type="button"
+                  key={preset.id}
+                  className={selectedPresetId === preset.id ? 'is-selected' : ''}
+                  onClick={() => { setSelectedPresetId(preset.id); setBankName(preset.name); }}
+                >
+                  <span style={{ background: preset.color, color: preset.textColor }}>{preset.shortName}</span>
+                  <small>{preset.name}</small>
+                </button>
+              ))}
+              <button
+                type="button"
+                className={selectedPresetId === 'custom' ? 'is-selected' : ''}
+                onClick={() => { setSelectedPresetId('custom'); setBankName(''); }}
+              >
+                <span className="custom-card-mark">+</span>
+                <small>Outro</small>
+              </button>
+            </div>
             {store.cards.length > 0 && <div className="card-list">{store.cards.map((card) => <div key={card.id}><span><i className="card-dot" style={{ background: card.accentColor ?? '#183b34' }} /><CreditCard size={17} /><strong>{card.bankName}</strong><small>Fecha dia {card.closingDay ?? '—'} · vence dia {card.dueDay}{card.creditLimit ? ` · limite ${formatCurrency(card.creditLimit, store.isPrivacyMode)}` : ''}</small></span><button className="icon-button icon-button--danger" onClick={() => window.confirm(`Excluir ${card.bankName}?`) && store.deleteCard(card.id)} aria-label={`Excluir ${card.bankName}`}><Trash2 size={17} /></button></div>)}</div>}
             <form className="inline-form inline-form--cards" onSubmit={addCard}>
               <label className="field"><span>Nome do cartão</span><input value={bankName} onChange={(event) => setBankName(event.target.value)} placeholder="Ex.: Nubank" /></label>

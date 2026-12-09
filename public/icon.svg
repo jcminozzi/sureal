@@ -1,7 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="surReal">
-  <rect width="512" height="512" rx="118" fill="#183b34"/>
-  <path d="M128 160c0-35 29-64 64-64h128c35 0 64 29 64 64v192c0 35-29 64-64 64H192c-35 0-64-29-64-64V160Z" fill="#f5f3ed"/>
-  <path d="M176 218h160M176 282h94" stroke="#183b34" stroke-width="32" stroke-linecap="round"/>
-  <circle cx="326" cy="330" r="46" fill="#f0a35a"/>
-  <path d="M326 306v48M302 330h48" stroke="#183b34" stroke-width="14" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d2622" />
+      <stop offset="55%" stop-color="#0a1d1b" />
+      <stop offset="100%" stop-color="#071315" />
+    </linearGradient>
+    <linearGradient id="mint" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7ef5cf" />
+      <stop offset="100%" stop-color="#14b897" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fcd38d" />
+      <stop offset="100%" stop-color="#f59e42" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="124" fill="url(#bg)" />
+  <circle cx="390" cy="118" r="140" fill="#2dd4ad" opacity="0.1" />
+  <path d="M134 320c28 32 70 50 122 50 64 0 112-33 112-82 0-43-34-65-96-78l-28-6c-37-8-54-19-54-38 0-22 23-38 59-38 34 0 62 12 85 34" fill="none" stroke="url(#mint)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="378" cy="154" r="28" fill="url(#gold)" />
 </svg>
