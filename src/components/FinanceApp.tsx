@@ -371,7 +371,7 @@ export function FinanceApp() {
           </section>}
           </div>
           <div key={view} className="view-transition">
-          {view === 'assistant' && <AssistantView onNotice={(message) => setNotice({ message })} />}
+          {view === 'assistant' && <AssistantView onNotice={(message, undo) => setNotice({ message, undo })} />}
           {view === 'overview' && <Dashboard transactions={monthlyTransactions} onNew={openNewTransaction} onImport={() => setImportOpen(true)} onCards={() => setSettingsSection('cards')} onBudget={() => setView('budgets')}
             onTransactions={navigateToTransactions}
             onPayInvoice={payCardInvoice}

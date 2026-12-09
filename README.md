@@ -8,12 +8,13 @@ O **surReal IQ** adiciona um copiloto financeiro opcional. Ele analisa o recorte
 
 ## surReal IQ
 
-- Chat financeiro contextual em português
-- Leitura de entradas, despesas, categorias, faturas de cartões, patrimônio, limites, metas e pendências
-- Ações confirmáveis para adicionar lançamentos, definir orçamento, criar ou atualizar metas e alterar status
-- Alertas locais imediatos mesmo antes de chamar a IA, respeitando o modo privacidade
-- Consentimento explícito e opção de desligar a integração
-- Integração via Puter.js, sem chave de API ou conta de cobrança do desenvolvedor
+- Copiloto financeiro generativo em português com três modos focados (`Copiloto`, `Planejador` e `Raio-X`)
+- Formatação rica em Markdown (listas, tabelas comparativas e destaques) e cartões visuais de simulação/raio-X direto na conversa
+- Leitura completa de histórico de 6 meses, entradas, despesas, categorias, faturas de cartões, investimentos, empréstimos, limites, metas e pendências
+- Cobertura validada de todas as ações reais do app: lançamentos à vista, parcelamentos em cartão (até 48×), recorrências mensais, edição/exclusão, pagamento de faturas, planos completos de orçamento em lote, metas, carteira manual de investimentos, cronogramas de dívidas e regras de importação
+- Travas rígidas de escopo (foco exclusivo em finanças pessoais e funções reais do surReal), confirmação individual ou em lote e botão de desfazer após aplicar
+- Sugestões dinâmicas de próximos passos adaptadas aos dados e à conversa, além de alertas locais que respeitam o modo privacidade
+- Consentimento explícito, opção de desligar a integração e funcionamento via Puter.js sem chave de API do desenvolvedor
 
 Ao usar o chat, um recorte dos dados financeiros necessários para a pergunta é enviado à Puter e ao provedor do modelo. O restante do aplicativo continua local e pode ser usado sem ativar a IA. Cada usuário utiliza a própria franquia da Puter; quando ela termina, a própria plataforma informa as opções disponíveis.
 
