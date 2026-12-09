@@ -59,6 +59,7 @@ export interface Card {
   kind?: 'credit-card' | 'store-card' | 'wallet';
   dueDay: string | number;
   closingDay?: string | number;
+  creditLimit?: number;
   accentColor?: string;
   gradient?: string;
   text?: string;

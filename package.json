@@ -1,13 +1,13 @@
 {
   "name": "surreal-financas",
   "private": true,
-  "version": "5.1.0",
+  "version": "5.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader runner",
     "build": "vite build --configLoader runner",
     "lint": "eslint src vite.config.js netlify/functions",
-    "lint:fix": "eslint src vite.config.js --fix",
+    "lint:fix": "eslint src vite.config.js netlify/functions --fix",
     "preview": "vite preview --configLoader runner",
     "type-check": "tsc --noEmit",
     "test": "vitest run --configLoader runner",

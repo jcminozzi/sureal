@@ -1,7 +1,8 @@
 import { endOfMonth, format, isBefore, isValid, parseISO, startOfDay, startOfMonth } from 'date-fns';
 import { CATEGORIES } from '../constants/categories';
-import { calculateSummary, getCategorySpending, isTransactionInMonth, toLocalIso } from './finance';
-import type { Budgets, Goal, Transaction, TransactionStatus, TransactionType } from '../types';
+import { summarizeCardInvoices } from './cards';
+import { calculateSummary, formatCurrency, getCategorySpending, isTransactionInMonth, toLocalIso } from './finance';
+import type { Budgets, Card, Goal, Investment, Loan, Transaction, TransactionStatus, TransactionType } from '../types';
 
 export type AssistantAction =
   | { id: string; type: 'add_transaction'; title: string; description: string; args: { amount: number; transactionType: TransactionType; status: TransactionStatus; description: string; categoryLabel: string; date: string } }
@@ -14,6 +15,9 @@ export interface FinancialAssistantInput {
   transactions: Transaction[];
   budgets: Budgets;
   goals: Goal[];
+  cards?: Card[];
+  investments?: Investment[];
+  loans?: Loan[];
   currentDate: Date;
   userName: string;
 }
@@ -61,6 +65,28 @@ export function buildFinancialSnapshot(input: FinancialAssistantInput) {
       installment: item.installment,
     }));
 
+  const cardsSummary = summarizeCardInvoices(input.cards ?? [], input.transactions, input.currentDate, today).map((invoice) => ({
+    name: invoice.card.bankName,
+    closingDay: invoice.card.closingDay,
+    dueDay: invoice.card.dueDay,
+    creditLimit: invoice.card.creditLimit ?? null,
+    monthTotal: invoice.total,
+    monthPending: invoice.pendingTotal,
+    totalCommitted: invoice.committedTotal,
+    status: invoice.status,
+  }));
+
+  const investments = input.investments ?? [];
+  const loans = input.loans ?? [];
+  const txById = new Map(input.transactions.map((item) => [item.id, item]));
+  const outstandingDebt = loans.reduce((total, loan) => {
+    const remaining = loan.paymentTransactionIds.reduce((sum, txId) => {
+      const tx = txById.get(txId);
+      return tx && tx.status === 'pending' ? sum + tx.amount : sum;
+    }, 0);
+    return total + remaining;
+  }, 0);
+
   return {
     generatedAt: new Date().toISOString(),
     person: input.userName || 'pessoa usuária',
@@ -74,6 +100,14 @@ export function buildFinancialSnapshot(input: FinancialAssistantInput) {
       projectedBalance: summary.projectedBalance,
       expensesByCategory: categorySpending,
     },
+    cards: cardsSummary,
+    wealth: {
+      investmentsCount: investments.length,
+      investedTotal: Math.round(investments.reduce((sum, item) => sum + item.investedAmount, 0) * 100) / 100,
+      currentInvestmentsValue: Math.round(investments.reduce((sum, item) => sum + item.currentValue, 0) * 100) / 100,
+      loansCount: loans.length,
+      outstandingLoanBalance: Math.round(outstandingDebt * 100) / 100,
+    },
     budgets: input.budgets,
     goals: input.goals.map((goal) => ({ id: goal.id, name: goal.name, target: goal.target, current: goal.current })),
     overdue: overdue.slice(0, 25).map((item) => ({ id: item.id, date: safeDate(item.date), description: item.description, amount: item.amount, type: item.type })),
@@ -83,7 +117,8 @@ export function buildFinancialSnapshot(input: FinancialAssistantInput) {
   };
 }
 
-export function deriveFinancialInsights(input: FinancialAssistantInput): FinancialInsight[] {
+export function deriveFinancialInsights(input: FinancialAssistantInput, hidden = false): FinancialInsight[] {
+  const fmt = (value: number) => formatCurrency(value, hidden);
   const selected = input.transactions.filter((item) => isTransactionInMonth(item, input.currentDate));
   const summary = calculateSummary(selected);
   const spending = getCategorySpending(selected);
@@ -106,24 +141,24 @@ export function deriveFinancialInsights(input: FinancialAssistantInput): Financi
   if (exceeded) insights.push({
     tone: 'attention',
     title: `${exceeded.category} passou do limite`,
-    detail: `${money(exceeded.spent - exceeded.limit)} acima do planejado neste mês.`,
+    detail: `${fmt(exceeded.spent - exceeded.limit)} acima do planejado neste mês.`,
   });
 
   const topCategory = Object.entries(spending).sort((a, b) => b[1] - a[1])[0];
   if (topCategory) insights.push({
     tone: 'neutral',
     title: `${topCategory[0]} lidera seus gastos`,
-    detail: `${money(topCategory[1])} comprometidos no mês selecionado.`,
+    detail: `${fmt(topCategory[1])} comprometidos no mês selecionado.`,
   });
 
   if (selected.length > 0 && summary.projectedBalance >= 0) insights.push({
     tone: 'positive',
-    title: `Projeção positiva de ${money(summary.projectedBalance)}`,
+    title: `Projeção positiva de ${fmt(summary.projectedBalance)}`,
     detail: 'O cálculo considera entradas e saídas pendentes deste mês.',
   });
   if (selected.length > 0 && summary.projectedBalance < 0) insights.push({
     tone: 'attention',
-    title: `Projeção negativa de ${money(Math.abs(summary.projectedBalance))}`,
+    title: `Projeção negativa de ${fmt(Math.abs(summary.projectedBalance))}`,
     detail: 'A IA pode ajudar a montar um plano para reduzir esse desvio.',
   });
 

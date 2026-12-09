@@ -1,6 +1,7 @@
 import { format, parseISO, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarClock, ChevronRight, CreditCard, EyeOff, FileUp, Gauge, Plus, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarClock, Check, ChevronRight, CreditCard, EyeOff, FileUp, Gauge, Plus, Wallet } from 'lucide-react';
+import { summarizeCardInvoices } from '../lib/cards';
 import { calculateSummary, formatCurrency, getCategorySpending } from '../lib/finance';
 import { getDailyCashFlow, getUpcomingTransactions } from '../lib/dashboard';
 import { useStore } from '../store/useStore';
@@ -14,22 +15,45 @@ function Empty({ title, text }: { title: string; text: string }) {
 
 function CashFlowChart({ transactions, month, hidden }: { transactions: Transaction[]; month: Date; hidden: boolean }) {
   const values = getDailyCashFlow(transactions, month);
-  const max = Math.max(1, ...values); const min = Math.min(0, ...values); const span = max - min;
-  const points = values.map((value, index) => `${index / (values.length - 1) * 600},${105 - (value - min) / span * 85}`).join(' ');
+  const rawMax = Math.max(0, ...values);
+  const rawMin = Math.min(0, ...values);
+  const span = Math.max(1, rawMax - rawMin);
+  const toY = (value: number) => 105 - ((value - rawMin) / span) * 85;
+  const points = values.map((value, index) => `${(index / (values.length - 1)) * 600},${toY(value)}`).join(' ');
+  const finalValue = values[values.length - 1] ?? 0;
+  const strokeColor = finalValue < 0 ? '#f08c86' : '#6ee7c2';
+  const gradientId = finalValue < 0 ? 'cash-fill-negative' : 'cash-fill-positive';
+  const zeroY = toY(0);
+
   if (hidden) return <div className="chart-placeholder"><EyeOff size={19} /> Evolução oculta no modo privacidade</div>;
   if (!transactions.some((item) => item.status === 'paid')) return <div className="chart-placeholder"><Wallet size={23} /><span>A evolução aparece com seus primeiros registros.</span></div>;
   return <div className="cash-chart"><svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Evolução acumulada de entradas menos saídas pagas no mês, começando em zero.">
-    <defs><linearGradient id="cash-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#6ee7c2" stopOpacity=".22" /><stop offset="100%" stopColor="#6ee7c2" stopOpacity="0" /></linearGradient></defs>
+    <defs><linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={strokeColor} stopOpacity=".24" /><stop offset="100%" stopColor={strokeColor} stopOpacity="0" /></linearGradient></defs>
     {[25, 65, 105].map((y) => <line key={y} x1="0" x2="600" y1={y} y2={y} stroke="currentColor" strokeOpacity=".08" />)}
-    <polygon points={`0,120 ${points} 600,120`} fill="url(#cash-fill)" />
-    <polyline points={points} fill="none" stroke="#6ee7c2" strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" pathLength="1" />
+    {rawMin < 0 && rawMax > 0 && <line x1="0" x2="600" y1={zeroY} y2={zeroY} stroke="#ffffff" strokeOpacity=".28" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+    <polygon points={`0,120 ${points} 600,120`} fill={`url(#${gradientId})`} />
+    <polyline points={points} fill="none" stroke={strokeColor} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" pathLength="1" />
   </svg><div className="cash-chart__axis"><span>01 {format(month, 'MMM', { locale: ptBR })}</span><span>15 {format(month, 'MMM', { locale: ptBR })}</span><span>{values.length - 1} {format(month, 'MMM', { locale: ptBR })}</span></div></div>;
 }
 
-export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, onTransactions, onEdit, renderTransaction }: {
-  transactions: Transaction[]; onNew: (type?: TransactionType) => void; onImport: () => void;
-  onCards: () => void; onBudget: () => void; onTransactions: (filter?: 'all' | 'income' | 'expense' | 'pending', allMonths?: boolean, category?: string) => void;
-  onEdit: (transaction: Transaction) => void; renderTransaction: (transaction: Transaction) => React.ReactNode;
+export interface NavigateTransactionsOptions {
+  type?: 'all' | 'income' | 'expense';
+  status?: 'all' | 'paid' | 'pending';
+  allMonths?: boolean;
+  category?: string;
+  cardId?: string;
+}
+
+export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, onTransactions, onPayInvoice, onEdit, renderTransaction }: {
+  transactions: Transaction[];
+  onNew: (type?: TransactionType) => void;
+  onImport: () => void;
+  onCards: () => void;
+  onBudget: () => void;
+  onTransactions: (options?: NavigateTransactionsOptions) => void;
+  onPayInvoice: (cardName: string, transactionIds: string[]) => void;
+  onEdit: (transaction: Transaction) => void;
+  renderTransaction: (transaction: Transaction) => React.ReactNode;
 }) {
   const store = useStore(); const hidden = store.isPrivacyMode;
   const summary = calculateSummary(transactions); const spending = getCategorySpending(transactions);
@@ -38,22 +62,86 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
   const overdue = upcoming.filter((item) => parseISO(item.date) < today).length;
   const budget = Object.values(store.budgets).reduce((sum, value) => sum + value, 0);
   const spent = Object.keys(store.budgets).reduce((sum, category) => sum + (spending[category] ?? 0), 0);
+  const cardInvoices = summarizeCardInvoices(store.cards, store.transactions, store.currentDate, today);
+  const savingsRate = summary.income > 0 ? Math.round(((summary.income - summary.expenses) / summary.income) * 100) : null;
   const money = (value: number) => formatCurrency(value, hidden);
+
   return <div className="view-stack">
     {(!store.transactions.some((item) => item.type === 'income') || !store.transactions.some((item) => item.type === 'expense') || budget === 0) && <section className="setup-checklist" aria-label="Primeiros passos"><button onClick={() => onNew('income')}><span>{store.transactions.some((item) => item.type === 'income') ? '✓' : '1'}</span><span><strong>Registre sua renda</strong><small>O ponto de partida para planejar seu mês.</small></span></button><button onClick={() => onNew('expense')}><span>{store.transactions.some((item) => item.type === 'expense') ? '✓' : '2'}</span><span><strong>Adicione suas contas</strong><small>Enxergue o que já está comprometido.</small></span></button><button onClick={onBudget}><span>{budget > 0 ? '✓' : '3'}</span><span><strong>Escolha seus limites</strong><small>Decida quanto quer gastar em cada categoria.</small></span></button></section>}
     {store.transactions.length === 0 && <section className="start-banner"><span className="start-banner__icon"><Wallet size={22} /></span><div><h2>Seu primeiro passo começa aqui.</h2><p>Importe um extrato ou registre uma entrada ou saída.</p></div><button className="button button--secondary" onClick={onImport}><FileUp size={17} /> Importar extrato</button></section>}
-    <section className="overview-top" aria-label="Resumo financeiro"><article className="balance-card"><div className="balance-card__heading"><span>Resultado do mês</span><span className="balance-period">{format(store.currentDate, 'MMM yyyy', { locale: ptBR })}</span></div><strong className="balance-value" key={`${summary.balance}-${hidden}`}>{money(summary.balance)}</strong><p>Entradas recebidas menos saídas pagas</p><CashFlowChart transactions={transactions} month={store.currentDate} hidden={hidden} /><footer><span>Resultado previsto <strong>{money(summary.projectedBalance)}</strong></span><span>Inclui valores pendentes</span></footer></article>
+    <section className="overview-top" aria-label="Resumo financeiro"><article className="balance-card"><div className="balance-card__heading"><span>Resultado do mês</span><span className="balance-period">{format(store.currentDate, 'MMM yyyy', { locale: ptBR })}</span></div><strong className="balance-value" key={`${summary.balance}-${hidden}`}>{money(summary.balance)}</strong><p>Entradas recebidas menos saídas pagas</p><CashFlowChart transactions={transactions} month={store.currentDate} hidden={hidden} /><footer><span>Resultado previsto <strong>{money(summary.projectedBalance)}</strong></span><span>{!hidden && savingsRate !== null ? (savingsRate >= 0 ? `${savingsRate}% da renda preservada` : 'Saídas acima da renda recebida') : 'Inclui valores pendentes'}</span></footer></article>
       <article className="month-activity panel"><header className="panel__header"><h2>Movimentações do mês</h2></header>{[
-        { label: 'Entradas recebidas', amount: summary.income, helper: summary.receivable ? `${money(summary.receivable)} a receber` : 'Recebimentos confirmados', icon: <ArrowDownLeft size={20} />, tone: 'income', filter: 'income' as const },
-        { label: 'Saídas pagas', amount: summary.expenses, helper: 'Pagamentos confirmados', icon: <ArrowUpRight size={20} />, tone: 'expense', filter: 'expense' as const },
-        { label: 'Ainda a pagar', amount: summary.payable, helper: 'Despesas pendentes no mês', icon: <CalendarClock size={20} />, tone: 'pending', filter: 'pending' as const },
-      ].map((item) => <button className="activity-row" key={item.label} onClick={() => onTransactions(item.filter)}><span className={`activity-icon is-${item.tone}`}>{item.icon}</span><span><small>{item.label}</small><strong>{money(item.amount)}</strong><em>{item.helper}</em></span><ChevronRight size={16} /></button>)}</article>
+        { label: 'Entradas recebidas', amount: summary.income, helper: summary.receivable ? `${money(summary.receivable)} a receber` : 'Recebimentos confirmados', icon: <ArrowDownLeft size={20} />, tone: 'income', options: { type: 'income' as const, status: 'all' as const } },
+        { label: 'Saídas pagas', amount: summary.expenses, helper: 'Pagamentos confirmados', icon: <ArrowUpRight size={20} />, tone: 'expense', options: { type: 'expense' as const, status: 'paid' as const } },
+        { label: 'Ainda a pagar', amount: summary.payable, helper: 'Despesas pendentes no mês', icon: <CalendarClock size={20} />, tone: 'pending', options: { type: 'expense' as const, status: 'pending' as const } },
+      ].map((item) => <button className="activity-row" key={item.label} onClick={() => onTransactions(item.options)}><span className={`activity-icon is-${item.tone}`}>{item.icon}</span><span><small>{item.label}</small><strong>{money(item.amount)}</strong><em>{item.helper}</em></span><ChevronRight size={16} /></button>)}</article>
     </section>
     <div className="quick-actions" aria-label="Ações rápidas"><button onClick={() => onNew('expense')}><span><Plus size={19} /></span><strong>Registrar despesa</strong><ChevronRight size={15} /></button><button onClick={() => onNew('income')}><span><ArrowDownLeft size={19} /></span><strong>Registrar receita</strong><ChevronRight size={15} /></button><button onClick={onImport}><span><FileUp size={19} /></span><strong>Importar extrato</strong><ChevronRight size={15} /></button><button onClick={onCards}><span><CreditCard size={19} /></span><strong>Meus cartões</strong><ChevronRight size={15} /></button></div>
-    <FinancialCharts transactions={store.transactions} selectedTransactions={transactions} month={store.currentDate} hidden={hidden} onCategory={(label) => onTransactions('expense', false, label)} />
+    {cardInvoices.length > 0 && (
+      <section className="panel card-invoices-panel" aria-label="Faturas dos cartões">
+        <header className="panel__header panel__header--wrap">
+          <div>
+            <span className="eyebrow">Ciclo de cartões</span>
+            <h2>Faturas de {format(store.currentDate, 'MMMM', { locale: ptBR })}</h2>
+            <p>Acompanhe gastos, limites comprometidos e confirme o pagamento da fatura em um toque.</p>
+          </div>
+          <button className="text-button" onClick={onCards}>Gerenciar cartões <ArrowRight size={15} /></button>
+        </header>
+        <div className="card-invoices-grid">
+          {cardInvoices.map((invoice) => (
+            <article className={`invoice-card is-${invoice.status}`} key={invoice.card.id}>
+              <header className="invoice-card__header">
+                <span className="invoice-card__title">
+                  <i className="card-dot" style={{ background: invoice.card.accentColor ?? '#183b34' }} />
+                  <span>
+                    <strong>{invoice.card.bankName}</strong>
+                    <small>Fecha dia {invoice.card.closingDay ?? '—'} · vence dia {invoice.card.dueDay}</small>
+                  </span>
+                </span>
+                <span className={`invoice-badge is-${invoice.status}`}>
+                  {invoice.status === 'paid' ? <><BadgeCheck size={13} /> Paga</> : invoice.status === 'overdue' ? 'Vencida' : invoice.status === 'open' ? 'Em aberto' : 'Sem lançamentos'}
+                </span>
+              </header>
+              <div className="invoice-card__amounts">
+                <div>
+                  <small>Total no mês</small>
+                  <strong>{money(invoice.total)}</strong>
+                </div>
+                {invoice.pendingTotal > 0 && (
+                  <div>
+                    <small>Em aberto</small>
+                    <strong className="is-pending">{money(invoice.pendingTotal)}</strong>
+                  </div>
+                )}
+              </div>
+              {invoice.card.creditLimit && invoice.limitUsagePercent !== null && (
+                <div className="invoice-card__limit">
+                  <div>
+                    <span>Limite usado: {money(invoice.committedTotal)} de {money(invoice.card.creditLimit)}</span>
+                    <strong>{invoice.limitUsagePercent}%</strong>
+                  </div>
+                  <div className="progress-track"><span style={{ width: `${Math.min(100, invoice.limitUsagePercent)}%`, background: invoice.limitUsagePercent > 90 ? 'var(--expense)' : invoice.card.accentColor ?? 'var(--brand)' }} /></div>
+                </div>
+              )}
+              <footer className="invoice-card__actions">
+                <button className="text-button" onClick={() => onTransactions({ cardId: invoice.card.id })}>
+                  Ver {invoice.transactionCount} {invoice.transactionCount === 1 ? 'lançamento' : 'lançamentos'}
+                </button>
+                {invoice.pendingExpenseIds.length > 0 && (
+                  <button className="button button--small" onClick={() => onPayInvoice(invoice.card.bankName, invoice.pendingExpenseIds)}>
+                    <Check size={14} /> Pagar fatura
+                  </button>
+                )}
+              </footer>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+    <FinancialCharts transactions={store.transactions} selectedTransactions={transactions} month={store.currentDate} hidden={hidden} onCategory={(label) => onTransactions({ type: 'expense', category: label })} />
     <section className="dashboard-grid"><article className="panel panel--wide"><header className="panel__header"><div><h2>Últimos lançamentos</h2><p>Atividade do mês selecionado</p></div><button className="text-button" onClick={() => onTransactions()}>Ver todos <ArrowRight size={15} /></button></header>{transactions.length ? <div className="transaction-list transaction-list--compact">{[...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map(renderTransaction)}</div> : <><Empty title="Tudo começa com um registro" text="Adicione seu salário, uma compra ou uma conta a pagar." /><button className="button button--secondary empty-action" onClick={() => onNew()}><Plus size={17} /> Criar lançamento</button></>}</article>
-      <article className="panel pending-panel"><header className="panel__header"><div><h2>Próximos compromissos</h2><p>Atrasados e próximos 30 dias, a partir de hoje</p></div><CalendarClock size={20} /></header>{overdue > 0 && <div className="overdue-banner">{overdue} {overdue === 1 ? 'lançamento atrasado' : 'lançamentos atrasados'}</div>}{upcoming.length ? <div className="pending-list">{upcoming.slice(0, 4).map((item) => <button key={item.id} onClick={() => onEdit(item)}><span className="due-date"><strong>{format(parseISO(item.date), 'dd')}</strong><small>{format(parseISO(item.date), 'MMM', { locale: ptBR })}</small></span><div><strong>{item.description}</strong><small className={parseISO(item.date) < today ? 'overdue-text' : ''}>{parseISO(item.date) < today ? 'Atrasado' : format(parseISO(item.date), 'dd MMM', { locale: ptBR })} · {item.type === 'income' ? 'A receber' : 'A pagar'}</small></div><b>{money(item.amount)}</b></button>)}<button className="text-button upcoming-all" onClick={() => onTransactions('pending', true)}>Ver todas as pendências <ArrowRight size={15} /></button></div> : <Empty title="Nenhum compromisso por aqui" text="Contas pendentes aparecem aqui, mesmo quando são de outro mês." />}</article></section>
-    <section className="dashboard-grid"><article className="panel"><header className="panel__header"><div><h2>Gastos por categoria</h2><p>Despesas pagas e pendentes</p></div><span className="panel-total">{money(summary.expenses + summary.payable)}</span></header>{categories.length ? <div className="category-chart">{categories.slice(0, 5).map(([label, value]) => <button className="category-line" key={label} onClick={() => onTransactions('expense', false, label)}><span className="category-chart__label"><span><CategoryIcon label={label} />{label}</span><strong>{money(value)}</strong></span><span className="progress-track"><span style={{ width: `${Math.min(100, value / (summary.expenses + summary.payable || 1) * 100)}%` }} /></span></button>)}</div> : <Empty title="Veja para onde vai seu dinheiro" text="Seus gastos serão agrupados automaticamente por categoria." />}</article>
+      <article className="panel pending-panel"><header className="panel__header"><div><h2>Próximos compromissos</h2><p>Atrasados e próximos 30 dias, a partir de hoje</p></div><CalendarClock size={20} /></header>{overdue > 0 && <div className="overdue-banner">{overdue} {overdue === 1 ? 'lançamento atrasado' : 'lançamentos atrasados'}</div>}{upcoming.length ? <div className="pending-list">{upcoming.slice(0, 4).map((item) => <button key={item.id} onClick={() => onEdit(item)}><span className="due-date"><strong>{format(parseISO(item.date), 'dd')}</strong><small>{format(parseISO(item.date), 'MMM', { locale: ptBR })}</small></span><div><strong>{item.description}</strong><small className={parseISO(item.date) < today ? 'overdue-text' : ''}>{parseISO(item.date) < today ? 'Atrasado' : format(parseISO(item.date), 'dd MMM', { locale: ptBR })} · {item.type === 'income' ? 'A receber' : 'A pagar'}</small></div><b>{money(item.amount)}</b></button>)}<button className="text-button upcoming-all" onClick={() => onTransactions({ status: 'pending', allMonths: true })}>Ver todas as pendências <ArrowRight size={15} /></button></div> : <Empty title="Nenhum compromisso por aqui" text="Contas pendentes aparecem aqui, mesmo quando são de outro mês." />}</article></section>
+    <section className="dashboard-grid"><article className="panel"><header className="panel__header"><div><h2>Gastos por categoria</h2><p>Despesas pagas e pendentes</p></div><span className="panel-total">{money(summary.expenses + summary.payable)}</span></header>{categories.length ? <div className="category-chart">{categories.slice(0, 5).map(([label, value]) => <button className="category-line" key={label} onClick={() => onTransactions({ type: 'expense', category: label })}><span className="category-chart__label"><span><CategoryIcon label={label} />{label}</span><strong>{money(value)}</strong></span><span className="progress-track"><span style={{ width: `${Math.min(100, value / (summary.expenses + summary.payable || 1) * 100)}%` }} /></span></button>)}</div> : <Empty title="Veja para onde vai seu dinheiro" text="Seus gastos serão agrupados automaticamente por categoria." />}</article>
       <article className="panel plan-card"><span className="plan-icon"><Gauge size={24} /></span><h2>{budget > 0 ? 'Acompanhe seu orçamento' : 'Dê um limite aos seus gastos'}</h2><p>{budget > 0 ? `${money(spent)} de ${money(budget)} comprometidos nas categorias com limite.` : 'Escolha quanto gastar por categoria e acompanhe o mês com mais clareza.'}</p>{budget > 0 && <div className="progress-track"><span style={{ width: `${Math.min(100, spent / budget * 100)}%` }} /></div>}<button className="button button--secondary" onClick={onBudget}>{budget > 0 ? 'Ver orçamento' : 'Definir orçamento'}<ArrowRight size={16} /></button></article></section>
   </div>;
 }

@@ -1,6 +1,7 @@
 import { Modal } from './Modal';
-import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileUp, Lightbulb, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import { parseISO } from 'date-fns';
+import { ArrowLeft, ArrowLeftRight, CheckCircle2, FileSpreadsheet, FileUp, Lightbulb, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { CATEGORIES, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../constants/categories';
 import {
   buildImportFingerprint,
@@ -64,6 +65,7 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
   const [fileName, setFileName] = useState('');
   const [fileDetails, setFileDetails] = useState('');
   const [isReading, setIsReading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [csvDocument, setCsvDocument] = useState<CsvDocument | null>(null);
   const [mapping, setMapping] = useState<CsvMapping>(emptyMapping);
   const [amountMode, setAmountMode] = useState<AmountMode>('single');
@@ -86,21 +88,26 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
   const selectedTotal = selectedRows.reduce((sum, row) => sum + (row.type === 'income' ? row.amount : -row.amount), 0);
   const ruleCategories = ruleType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
-  const prepareReview = (candidates: ImportCandidate[]) => {
+  const recomputeDuplicates = (items: Array<ImportCandidate & { selected?: boolean }>, preserveSelection = false): ReviewCandidate[] => {
     const seen = new Set(existingFingerprints);
-    setRows(candidates.map((candidate) => {
+    return items.map((candidate) => {
       const duplicate = seen.has(candidate.fingerprint);
       seen.add(candidate.fingerprint);
-      return { ...candidate, duplicate, selected: !duplicate };
-    }));
+      return {
+        ...candidate,
+        duplicate,
+        selected: preserveSelection && typeof candidate.selected === 'boolean' ? candidate.selected : !duplicate,
+      };
+    });
+  };
+
+  const prepareReview = (candidates: ImportCandidate[]) => {
+    setRows(recomputeDuplicates(candidates));
     setStage('review');
     setError('');
   };
 
-  const readFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const processFile = async (file: File) => {
     setError('');
     setFileName(file.name);
     if (file.size > 20 * 1024 * 1024) {
@@ -136,6 +143,21 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
     }
   };
 
+  const readFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    await processFile(file);
+  };
+
+  const handleDrop = async (event: DragEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    if (isReading) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) await processFile(file);
+  };
+
   const continueCsv = () => {
     if (!csvDocument) return;
     try {
@@ -146,13 +168,26 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
   };
 
   const updateRow = (id: string, updates: Partial<ReviewCandidate>) => {
-    setRows((current) => current.map((row) => {
+    setRows((current) => recomputeDuplicates(current.map((row) => {
       if (row.id !== id) return row;
       const next = { ...row, ...updates };
       next.fingerprint = buildImportFingerprint(next.date, next.description, next.amount, next.type, next.externalId);
-      next.duplicate = existingFingerprints.has(next.fingerprint);
       return next;
-    }));
+    }), true));
+  };
+
+  const invertAllTypes = () => {
+    setRows((current) => recomputeDuplicates(current.map((row) => {
+      const nextType: TransactionType = row.type === 'expense' ? 'income' : 'expense';
+      const category = categorizeDescription(row.description, nextType, store.importRules);
+      return {
+        ...row,
+        type: nextType,
+        categoryLabel: category.label,
+        categoryIcon: category.icon,
+        fingerprint: buildImportFingerprint(row.date, row.description, row.amount, nextType, row.externalId),
+      };
+    }), true));
   };
 
   const changeRowType = (row: ReviewCandidate, type: TransactionType) => {
@@ -197,7 +232,7 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
     if (transactions.length === 0) return;
     store.addTransactions(transactions);
     const latestDate = [...transactions].sort((a, b) => b.date.localeCompare(a.date))[0]?.date;
-    if (latestDate) store.setCurrentDate(new Date(latestDate));
+    if (latestDate) store.setCurrentDate(parseISO(latestDate));
     setImportedCount(transactions.length);
     setImportedIds(transactions.map((transaction) => transaction.id));
     setStage('success');
@@ -230,10 +265,19 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
         <div className="import-content">
           {stage === 'upload' && (
             <>
-              <button className="import-dropzone" type="button" onClick={() => fileRef.current?.click()} disabled={isReading}>
+              <button
+                className={`import-dropzone ${isDragging ? 'is-dragging' : ''}`}
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                onDragEnter={(event) => { event.preventDefault(); setIsDragging(true); }}
+                onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(event) => void handleDrop(event)}
+                disabled={isReading}
+              >
                 <span><FileUp size={27} /></span>
-                <strong>{isReading ? 'Lendo o arquivo com segurança…' : 'Escolha um arquivo OFX, CSV ou PDF'}</strong>
-                <small>{isReading ? 'Arquivos PDF podem levar alguns segundos. Nada será enviado para fora.' : 'Baixe o extrato ou a fatura no aplicativo do seu banco e selecione-o aqui.'}</small>
+                <strong>{isReading ? 'Lendo o arquivo com segurança…' : isDragging ? 'Solte o arquivo para analisar' : 'Arraste ou escolha um arquivo OFX, CSV ou PDF'}</strong>
+                <small>{isReading ? 'Arquivos PDF podem levar alguns segundos. Nada será enviado para fora.' : 'Baixe o extrato ou a fatura no aplicativo do seu banco e solte-o aqui.'}</small>
               </button>
               <input ref={fileRef} className="sr-only" type="file" accept=".ofx,.qfx,.csv,.txt,.pdf,text/csv,application/x-ofx,application/pdf" onChange={readFile} />
               <div className="import-assurance"><ShieldCheck size={19} /><span><strong>O arquivo não sai deste dispositivo</strong><small>A leitura, categorização e comparação acontecem somente no seu navegador.</small></span></div>
@@ -285,7 +329,11 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
               <div className="import-file"><FileSpreadsheet size={20} /><span><strong>{fileName}</strong><small>{fileDetails || `${rows.length} linhas reconhecidas`}</small></span></div>
               <div className="import-summary">
                 <div><span><strong>{rows.length}</strong><small>encontrados</small></span><span><strong>{selectedRows.length}</strong><small>selecionados</small></span><span className={duplicateCount ? 'has-warning' : ''}><strong>{duplicateCount}</strong><small>duplicados</small></span></div>
-                <button className="text-button" onClick={() => setRows((current) => current.map((row) => ({ ...row, selected: !row.duplicate })))}>Selecionar sem duplicados</button>
+                <div className="import-batch-tools">
+                  <button className="text-button" type="button" onClick={invertAllTypes} title="Útil para faturas CSV em que compras vêm positivas"><ArrowLeftRight size={14} /> Inverter entradas/saídas</button>
+                  <button className="text-button" type="button" onClick={() => setRows((current) => current.map((row) => ({ ...row, selected: !row.duplicate })))}>Sem duplicados</button>
+                  <button className="text-button" type="button" onClick={() => setRows((current) => current.map((row) => ({ ...row, selected: selectedRows.length < current.length })))}>{selectedRows.length < rows.length ? 'Marcar todos' : 'Desmarcar todos'}</button>
+                </div>
               </div>
               <p className="import-review-hint">Confira antes de salvar. Você pode corrigir a descrição, o tipo e a categoria de cada linha.</p>
               <div className="import-options">

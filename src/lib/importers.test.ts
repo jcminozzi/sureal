@@ -55,6 +55,14 @@ describe('importação CSV', () => {
     expect(rows.map((row) => row.type)).toEqual(['expense', 'income']);
     expect(rows.map((row) => row.amount)).toEqual([45.5, 100]);
   });
+
+  it('reconhece cabeçalhos em inglês de faturas como date,title,amount', () => {
+    const document = parseCsvDocument('date,title,amount\n2026-08-24,Drogasil,-62.40\n2026-08-25,OpenAI ChatGPT,-110.00');
+    const rows = mapCsvRows(document, inferCsvMapping(document));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ categoryLabel: 'Saúde', amount: 62.4, type: 'expense' });
+    expect(rows[1]).toMatchObject({ categoryLabel: 'Contas e serviços', amount: 110, type: 'expense' });
+  });
 });
 
 describe('importação OFX', () => {

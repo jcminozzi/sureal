@@ -38,17 +38,17 @@ const DEFAULT_PATTERNS: Array<{ type: TransactionType; category: string; keyword
   { type: 'income', category: 'Salário', keywords: ['salario', 'folha de pagamento', 'pagamento salario', 'proventos'] },
   { type: 'income', category: 'Rendimentos', keywords: ['rendimento', 'dividendo', 'juros sobre capital', 'jcp', 'cashback'] },
   { type: 'income', category: 'Renda extra', keywords: ['honorario', 'freelance', 'comissao', 'repasse'] },
-  { type: 'expense', category: 'Mercado', keywords: ['supermercado', 'mercado', 'atacadao', 'assai', 'carrefour', 'pao de acucar', 'hortifruti'] },
-  { type: 'expense', category: 'Alimentação', keywords: ['ifood', 'restaurante', 'lanchonete', 'padaria', 'burger', 'mcdonald', 'mc donald', 'rappi', 'uber eats'] },
-  { type: 'expense', category: 'Transporte', keywords: ['uber', '99app', '99 app', 'combustivel', 'posto ', 'shell', 'ipiranga', 'estacionamento', 'pedagio'] },
+  { type: 'expense', category: 'Mercado', keywords: ['supermercado', 'mercado', 'atacadao', 'assai', 'carrefour', 'pao de acucar', 'hortifruti', 'oba ', 'sams club'] },
+  { type: 'expense', category: 'Alimentação', keywords: ['ifood', 'restaurante', 'lanchonete', 'padaria', 'burger', 'mcdonald', 'mc donald', 'rappi', 'uber eats', 'cafeteria', 'pizzaria', 'acai'] },
+  { type: 'expense', category: 'Transporte', keywords: ['uber', '99app', '99 app', '99pop', 'combustivel', 'posto ', 'shell', 'ipiranga', 'estacionamento', 'pedagio', 'sem parar', 'veloe', 'conectcar'] },
   { type: 'expense', category: 'Moradia', keywords: ['aluguel', 'condominio', 'imobiliaria', 'iptu'] },
-  { type: 'expense', category: 'Saúde', keywords: ['farmacia', 'drogaria', 'hospital', 'clinica', 'laboratorio', 'odonto'] },
-  { type: 'expense', category: 'Educação', keywords: ['escola', 'faculdade', 'universidade', 'udemy', 'curso ', 'mensalidade escolar'] },
-  { type: 'expense', category: 'Lazer', keywords: ['cinema', 'ingresso', 'steam', 'playstation', 'xbox', 'parque', 'show '] },
-  { type: 'expense', category: 'Contas e serviços', keywords: ['energia', 'enel', 'cemig', 'sabesp', 'saneamento', 'internet', 'netflix', 'spotify', 'claro', 'vivo', 'tim ', 'amazon prime', 'apple.com/bill', 'google '] },
-  { type: 'expense', category: 'Compras', keywords: ['mercado livre', 'amazon', 'shopee', 'olx', 'magalu', 'magazine luiza', 'americanas'] },
+  { type: 'expense', category: 'Saúde', keywords: ['farmacia', 'drogaria', 'drogasil', 'droga raia', 'pague menos', 'panvel', 'ultrafarma', 'hospital', 'clinica', 'laboratorio', 'odonto'] },
+  { type: 'expense', category: 'Educação', keywords: ['escola', 'faculdade', 'universidade', 'udemy', 'alura', 'coursera', 'curso ', 'mensalidade escolar'] },
+  { type: 'expense', category: 'Lazer', keywords: ['cinema', 'ingresso', 'steam', 'playstation', 'xbox', 'nintendo', 'parque', 'show '] },
+  { type: 'expense', category: 'Contas e serviços', keywords: ['energia', 'enel', 'cemig', 'copel', 'sabesp', 'saneamento', 'internet', 'netflix', 'spotify', 'youtube', 'disney', 'chatgpt', 'openai', 'claro', 'vivo', 'tim ', 'amazon prime', 'apple.com/bill', 'google '] },
+  { type: 'expense', category: 'Compras', keywords: ['mercado livre', 'mercadolivre', 'amazon', 'shopee', 'shein', 'aliexpress', 'olx', 'magalu', 'magazine luiza', 'americanas', 'casas bahia'] },
   { type: 'expense', category: 'Empréstimos', keywords: ['emprestimo', 'financiamento', 'parcela credito'] },
-  { type: 'expense', category: 'Seguros', keywords: ['seguro', 'porto seguro', 'azul seguros'] },
+  { type: 'expense', category: 'Seguros', keywords: ['seguro', 'porto seguro', 'azul seguros', 'tokio marine'] },
 ];
 
 const fallbackCategory = (type: TransactionType): Category =>
@@ -172,7 +172,7 @@ const headerScore = (row: string[]): number => {
   const normalized = row.map(normalizeSearchText);
   let score = 0;
   if (normalized.some((item) => /(^|\s)(data|date)(\s|$)/.test(item))) score += 3;
-  if (normalized.some((item) => /(descricao|historico|lancamento|estabelecimento|memo)/.test(item))) score += 3;
+  if (normalized.some((item) => /(descricao|historico|lancamento|estabelecimento|memo|title|titulo|favorecido)/.test(item))) score += 3;
   if (normalized.some((item) => /(valor|amount|debito|credito|saida|entrada)/.test(item))) score += 3;
   return score + Math.min(row.length, 6) * 0.1;
 };
@@ -202,7 +202,7 @@ const findHeader = (headers: string[], patterns: RegExp[]): number => {
 
 export const inferCsvMapping = (document: CsvDocument): CsvMapping => ({
   date: findHeader(document.headers, [/^data/, /^date/, /data.*lanc/, /data.*trans/]),
-  description: findHeader(document.headers, [/descri/, /histor/, /lancamento/, /estabelecimento/, /^memo$/, /detalhe/]),
+  description: findHeader(document.headers, [/descri/, /histor/, /lancamento/, /estabelecimento/, /^memo$/, /detalhe/, /^title$/, /^titulo$/, /favorecido/, /^nome$/]),
   amount: findHeader(document.headers, [/^valor$/, /valor.*lanc/, /^amount$/, /^quantia$/]),
   debit: findHeader(document.headers, [/debito/, /^saida$/, /valor.*deb/]),
   credit: findHeader(document.headers, [/credito/, /^entrada$/, /valor.*cred/]),

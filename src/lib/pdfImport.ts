@@ -123,16 +123,17 @@ const buildLogicalRows = (text: string): string[] => {
   return rows;
 };
 
-const inferPdfTransactionType = (description: string, rawAmount: string, isCardStatement: boolean): TransactionType => {
+const inferPdfTransactionType = (description: string, rawAmount: string): TransactionType => {
   const normalizedDescription = normalizeSearchText(description);
   const normalizedAmount = rawAmount.toLocaleUpperCase('pt-BR').replace(/\s/g, '');
   if (/[C+]$/.test(normalizedAmount) || /(pix recebido|credito|deposito|salario|rendimento|estorno|reembolso|cashback)/.test(normalizedDescription)) return 'income';
   if (/^-|^R\$-|[D-]$/.test(normalizedAmount) || /(pix enviado|debito|compra|pagamento|saque|tarifa|boleto)/.test(normalizedDescription)) return 'expense';
-  return isCardStatement ? 'expense' : 'expense';
+  return 'expense';
 };
 
-const ignoredDescription = (description: string): boolean => {
+const ignoredDescription = (description: string, isCardStatement = false): boolean => {
   const normalized = normalizeSearchText(description);
+  if (isCardStatement && /^(pagamento recebido|pagamento da fatura|pagamento de fatura|pagamento efetuado)/.test(normalized)) return true;
   return /^(saldo|saldo anterior|saldo do dia|saldo final|total|total da fatura|vencimento|pagamento minimo|limite disponivel|limite total)/.test(normalized);
 };
 
@@ -159,8 +160,8 @@ export const parsePdfStatementText = (text: string, rules: ImportRule[] = []): I
       .replace(/[|•]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!description || ignoredDescription(description)) return [];
-    const type = inferPdfTransactionType(description, rawAmount, isCardStatement);
+    if (!description || ignoredDescription(description, isCardStatement)) return [];
+    const type = inferPdfTransactionType(description, rawAmount);
     const amount = Math.abs(parsedAmount);
     const category = categorizeDescription(description, type, rules);
     return [{

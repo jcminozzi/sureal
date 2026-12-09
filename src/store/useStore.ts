@@ -47,7 +47,9 @@ export interface AppState {
   deleteTransactions: (ids: string[]) => void;
   deleteTransaction: (id: string) => void;
   updateTransaction: (id: string, updates: Partial<Transaction>) => void;
+  updateTransactions: (ids: string[], updates: Partial<Transaction>) => void;
   addCard: (card: Card) => void;
+  updateCard: (id: string, updates: Partial<Card>) => void;
   deleteCard: (id: string) => void;
   addGoal: (goal: Goal) => void;
   deleteGoal: (id: string) => void;
@@ -81,7 +83,7 @@ const normalizePersistedState = (persisted: unknown): Partial<AppState> => {
     loans: Array.isArray(data.loans) ? data.loans : [],
     importRules: Array.isArray(data.importRules) ? data.importRules : [],
     userName: typeof data.userName === 'string' ? data.userName : '',
-    theme: data.theme === 'light' ? 'light' : 'dark',
+    theme: data.theme === 'dark' ? 'dark' : 'light',
     isPrivacyMode: Boolean(data.isPrivacyMode),
   };
 };
@@ -113,7 +115,18 @@ export const useStore = create<AppState>()(
         set((state) => ({
           transactions: state.transactions.map((item) => (item.id === id ? { ...item, ...updates } : item)),
         })),
+      updateTransactions: (ids, updates) =>
+        set((state) => {
+          const idSet = new Set(ids);
+          return {
+            transactions: state.transactions.map((item) => (idSet.has(item.id) ? { ...item, ...updates } : item)),
+          };
+        }),
       addCard: (card) => set((state) => ({ cards: [...state.cards, card] })),
+      updateCard: (id, updates) =>
+        set((state) => ({
+          cards: state.cards.map((card) => (card.id === id ? { ...card, ...updates } : card)),
+        })),
       deleteCard: (id) => set((state) => ({ cards: state.cards.filter((card) => card.id !== id) })),
       addGoal: (goal) => set((state) => ({ goals: [...state.goals, goal] })),
       deleteGoal: (id) => set((state) => ({ goals: state.goals.filter((goal) => goal.id !== id) })),

@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { CreditCard, Download, FileDown, FileUp, HardDrive, Moon, Plus, ShieldCheck, Sun, Trash2, Upload, UserRound, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { CARD_PRESETS } from '../constants/cardPresets';
-import { parseBackup } from '../lib/finance';
+import { formatCurrency, parseBackup, parseMoneyInput } from '../lib/finance';
 import { useStore } from '../store/useStore';
 import type { BackupData, Card } from '../types';
 
@@ -27,6 +27,7 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
   const [bankName, setBankName] = useState('');
   const [dueDay, setDueDay] = useState('10');
   const [closingDay, setClosingDay] = useState('3');
+  const [creditLimit, setCreditLimit] = useState('');
   const [selectedPresetId, setSelectedPresetId] = useState('');
   const [message, setMessage] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
@@ -42,11 +43,13 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
     const day = Math.max(1, Math.min(31, Number(dueDay)));
     if (!bankName.trim() || !Number.isFinite(day)) return;
     const preset = CARD_PRESETS.find((item) => item.id === selectedPresetId);
+    const parsedLimit = parseMoneyInput(creditLimit);
     const card: Card = {
       id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`,
       bankName: bankName.trim(),
       dueDay: day,
       closingDay: Math.max(1, Math.min(31, Number(closingDay))),
+      creditLimit: parsedLimit > 0 ? parsedLimit : undefined,
       presetId: preset?.id,
       bankId: preset?.id,
       kind: preset?.kind ?? 'credit-card',
@@ -54,6 +57,7 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
     };
     store.addCard(card);
     setBankName('');
+    setCreditLimit('');
     setSelectedPresetId('');
     setMessage('Cartão adicionado.');
   };
@@ -78,7 +82,8 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
   };
 
   const exportCsv = () => {
-    const header = ['Data', 'Tipo', 'Status', 'Descrição', 'Categoria', 'Valor', 'Parcela'];
+    const cardsById = Object.fromEntries(store.cards.map((card) => [card.id, card.bankName]));
+    const header = ['Data', 'Tipo', 'Status', 'Descrição', 'Categoria', 'Cartão', 'Valor', 'Parcela'];
     const rows = [...store.transactions]
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((item) => [
@@ -87,6 +92,7 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
         item.status === 'paid' ? 'Pago/recebido' : 'Pendente',
         item.description,
         item.categoryLabel,
+        item.cardId ? cardsById[item.cardId] ?? '' : '',
         item.amount.toFixed(2).replace('.', ','),
         item.installment ?? '',
       ]);
@@ -141,13 +147,14 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
           </section>}
 
           {section === 'cards' && <section className="settings-section">
-            <div className="settings-section__title"><CreditCard size={20} /><div><h3>Cartões</h3><p>Use cartões para lançar e parcelar compras.</p></div></div>
+            <div className="settings-section__title"><CreditCard size={20} /><div><h3>Cartões</h3><p>Use cartões para lançar compras, acompanhar faturas e controlar limites.</p></div></div>
             <label className="field"><span>Banco ou cartão</span><select value={selectedPresetId} onChange={(event) => { setSelectedPresetId(event.target.value); setBankName(CARD_PRESETS.find((preset) => preset.id === event.target.value)?.name ?? ''); }}><option value="">Selecione para adicionar</option>{CARD_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}<option value="custom">Outro cartão</option></select></label>
-            {store.cards.length > 0 && <div className="card-list">{store.cards.map((card) => <div key={card.id}><span><i className="card-dot" style={{ background: card.accentColor ?? '#183b34' }} /><CreditCard size={17} /><strong>{card.bankName}</strong><small>Fecha dia {card.closingDay ?? '—'} · vence dia {card.dueDay}</small></span><button className="icon-button icon-button--danger" onClick={() => window.confirm(`Excluir ${card.bankName}?`) && store.deleteCard(card.id)} aria-label={`Excluir ${card.bankName}`}><Trash2 size={17} /></button></div>)}</div>}
-            <form className="inline-form" onSubmit={addCard}>
+            {store.cards.length > 0 && <div className="card-list">{store.cards.map((card) => <div key={card.id}><span><i className="card-dot" style={{ background: card.accentColor ?? '#183b34' }} /><CreditCard size={17} /><strong>{card.bankName}</strong><small>Fecha dia {card.closingDay ?? '—'} · vence dia {card.dueDay}{card.creditLimit ? ` · limite ${formatCurrency(card.creditLimit, store.isPrivacyMode)}` : ''}</small></span><button className="icon-button icon-button--danger" onClick={() => window.confirm(`Excluir ${card.bankName}?`) && store.deleteCard(card.id)} aria-label={`Excluir ${card.bankName}`}><Trash2 size={17} /></button></div>)}</div>}
+            <form className="inline-form inline-form--cards" onSubmit={addCard}>
               <label className="field"><span>Nome do cartão</span><input value={bankName} onChange={(event) => setBankName(event.target.value)} placeholder="Ex.: Nubank" /></label>
               <label className="field field--small"><span>Fechamento</span><input type="number" min="1" max="31" value={closingDay} onChange={(event) => setClosingDay(event.target.value)} /></label>
               <label className="field field--small"><span>Vencimento</span><input type="number" min="1" max="31" value={dueDay} onChange={(event) => setDueDay(event.target.value)} /></label>
+              <label className="field"><span>Limite (opcional)</span><div className="money-input"><span>R$</span><input inputMode="decimal" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} placeholder="Sem limite" /></div></label>
               <button className="button button--secondary" type="submit" disabled={!bankName.trim()}><Plus size={17} /> Adicionar</button>
             </form>
           </section>}

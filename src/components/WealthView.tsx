@@ -35,7 +35,8 @@ function InvestmentCard({ investment, hidden }: { investment: Investment; hidden
   const gain = investment.currentValue - investment.investedAmount;
   const profitability = investment.investedAmount > 0 ? (gain / investment.investedAmount) * 100 : 0;
   const type = INVESTMENT_TYPES.find((item) => item.value === investment.type);
-  const updateValue = () => {
+  const updateValue = (event: FormEvent) => {
+    event.preventDefault();
     const value = parseMoneyInput(currentValue);
     if (value < 0) return;
     store.updateInvestment(investment.id, { currentValue: value, updatedAt: new Date().toISOString() });
@@ -45,7 +46,7 @@ function InvestmentCard({ investment, hidden }: { investment: Investment; hidden
       <header><span className="asset-card__icon"><Landmark size={20} /></span><div><strong>{investment.name}</strong><small>{type?.label} · {investment.institution || 'Sem instituição'}</small></div><button className="icon-button icon-button--danger" onClick={() => window.confirm(`Excluir ${investment.name}?`) && store.deleteInvestment(investment.id)} aria-label={`Excluir ${investment.name}`}><Trash2 size={16} /></button></header>
       <div className="asset-card__numbers"><span><small>Aplicado</small><strong>{formatCurrency(investment.investedAmount, hidden)}</strong></span><span><small>Valor atual</small><strong>{formatCurrency(investment.currentValue, hidden)}</strong></span></div>
       <div className={`asset-result ${gain >= 0 ? 'is-positive' : 'is-negative'}`}>{gain >= 0 ? <TrendingUp size={17} /> : <TrendingDown size={17} />}<strong>{gain >= 0 ? '+' : ''}{formatCurrency(gain, hidden)}</strong><span>{profitability.toFixed(1).replace('.', ',')}%</span></div>
-      <div className="asset-update"><span>R$</span><input inputMode="decimal" value={currentValue} onChange={(event) => setCurrentValue(event.target.value)} aria-label={`Valor atual de ${investment.name}`} /><button className="button button--small" onClick={updateValue}><RefreshCw size={14} /> Atualizar</button></div>
+      <form className="asset-update" onSubmit={updateValue}><span>R$</span><input inputMode="decimal" value={currentValue} onChange={(event) => setCurrentValue(event.target.value)} aria-label={`Valor atual de ${investment.name}`} /><button className="button button--small" type="submit"><RefreshCw size={14} /> Atualizar</button></form>
     </article>
   );
 }

@@ -3,6 +3,7 @@ import { CalendarDays, Check, ChevronDown, CreditCard, Plus, Repeat2, Trash2, Wa
 import { Modal } from './Modal';
 import { CategoryIcon } from './CategoryIcon';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../constants/categories';
+import { suggestCardInvoiceDate } from '../lib/cards';
 import { calculateFixedInstallment, formatCurrency, parseMoneyInput, toDateInput, toLocalIso } from '../lib/finance';
 import type { Card, PaymentSplit, Transaction, TransactionDraft, TransactionStatus, TransactionType } from '../types';
 
@@ -12,6 +13,9 @@ interface TransactionFormProps {
   initialDate?: string;
   onOpenCards: () => void;
   transaction?: Transaction | null;
+  seriesCount?: number;
+  pendingSeriesCount?: number;
+  onDeleteSeries?: (mode: 'pending-from-current' | 'all') => void;
   onClose: () => void;
   onCreate: (draft: TransactionDraft) => void;
   onUpdate: (id: string, changes: Partial<Transaction>) => void;
@@ -35,7 +39,7 @@ const makeSplit = (cardId = '', amount = ''): SplitInput => ({
   interestRate: '',
 });
 
-export function TransactionForm({ cards, transaction, initialType = 'expense', initialDate, onOpenCards, onClose, onCreate, onUpdate }: TransactionFormProps) {
+export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSeriesCount = 0, onDeleteSeries, initialType = 'expense', initialDate, onOpenCards, onClose, onCreate, onUpdate }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>(transaction?.type ?? initialType);
   const [amount, setAmount] = useState(transaction ? String(transaction.amount).replace('.', ',') : '');
   const [description, setDescription] = useState(transaction?.description ?? '');
@@ -63,6 +67,14 @@ export function TransactionForm({ cards, transaction, initialType = 'expense', i
     const rate = split.hasInterest ? parseMoneyInput(split.interestRate) : 0;
     return total + calculateFixedInstallment(principal, rate, split.installments).totalPayable;
   }, 0);
+  const primaryCard = useMemo(
+    () => (!isSplitPurchase && paymentMode === 'card' ? cards.find((card) => card.id === splits[0]?.cardId) : undefined),
+    [cards, isSplitPurchase, paymentMode, splits],
+  );
+  const suggestedInvoiceDate = useMemo(
+    () => (!transaction && primaryCard && date ? suggestCardInvoiceDate(date, primaryCard) : null),
+    [date, primaryCard, transaction],
+  );
 
 
   const updateSplit = (id: string, changes: Partial<SplitInput>) => {
@@ -191,6 +203,12 @@ export function TransactionForm({ cards, transaction, initialType = 'expense', i
                       </article>
                     );
                   })}
+                  {suggestedInvoiceDate && suggestedInvoiceDate !== date && (
+                    <div className="invoice-date-hint">
+                      <span>Fatura {primaryCard?.bankName}: fechamento dia {primaryCard?.closingDay ?? '—'}, vencimento em <strong>{suggestedInvoiceDate.split('-').reverse().join('/')}</strong></span>
+                      <button type="button" className="text-button" onClick={() => setDate(suggestedInvoiceDate)}>Usar data da fatura</button>
+                    </div>
+                  )}
                   {isSplitPurchase && <div className={`split-balance ${Math.abs(splitDifference) <= .009 ? 'is-balanced' : ''}`}><span>Distribuído: <strong>{formatCurrency(splitTotal)}</strong></span><span>{Math.abs(splitDifference) <= .009 ? <><Check size={15} /> Valores conferem</> : splitDifference > 0 ? `Faltam ${formatCurrency(splitDifference)}` : `Excedeu ${formatCurrency(Math.abs(splitDifference))}`}</span></div>}
                   {projectedCardTotal > parsedAmount + .009 && <div className="interest-total"><span>Custo final estimado</span><strong>{formatCurrency(projectedCardTotal)}</strong><small>O contrato pode incluir IOF, CET e outras tarifas não informadas aqui.</small></div>}
                 </div>
@@ -205,6 +223,24 @@ export function TransactionForm({ cards, transaction, initialType = 'expense', i
           </div>
           {!transaction && paymentMode === 'cash' && <label className="check-row"><input type="checkbox" checked={repeatMonthly} onChange={(event) => setRepeatMonthly(event.target.checked)} /><span><Repeat2 size={18} /><strong>Repetir por 12 meses</strong><small>Ideal para salário, aluguel e assinaturas.</small></span></label>}
           </div>}
+          {transaction && seriesCount > 1 && onDeleteSeries && (
+            <section className="series-manage-box" aria-label="Gerenciar série de lançamentos">
+              <div>
+                <strong>Parte de uma série ({seriesCount} lançamentos)</strong>
+                <small>{transaction.installment ? `Parcela ${transaction.installment}` : 'Recorrência ou compra dividida'}</small>
+              </div>
+              <div className="series-manage-box__actions">
+                {pendingSeriesCount > 1 && (
+                  <button type="button" className="button button--small" onClick={() => { onDeleteSeries('pending-from-current'); onClose(); }}>
+                    Excluir este e próximos ({pendingSeriesCount})
+                  </button>
+                )}
+                <button type="button" className="button button--small series-danger-btn" onClick={() => { onDeleteSeries('all'); onClose(); }}>
+                  <Trash2 size={14} /> Excluir toda a série ({seriesCount})
+                </button>
+              </div>
+            </section>
+          )}
           {type === 'expense' && cards.length === 0 && <p className="form-hint form-hint--notice"><button type="button" className="text-button" onClick={onOpenCards}><CreditCard size={16} /> Cadastrar cartão para parcelar compras</button></p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <footer className="modal__footer"><button type="button" className="button button--ghost" onClick={onClose}>Cancelar</button><button type="submit" className="button button--primary" aria-label={transaction ? 'Salvar mudanças' : 'Adicionar lançamento'}><Check size={18} /> {transaction ? 'Salvar mudanças' : 'Adicionar'}</button></footer>

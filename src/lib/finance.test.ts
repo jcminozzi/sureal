@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateFixedInstallment, calculateSummary, createLoanPlan, createTransactionSeries, parseBackup, parseMoneyInput } from './finance';
+import { calculateFixedInstallment, calculateSummary, createLoanPlan, createTransactionSeries, getRelatedSeriesTransactions, parseBackup, parseMoneyInput } from './finance';
 import type { Transaction } from '../types';
 
 const transaction = (overrides: Partial<Transaction>): Transaction => ({
@@ -103,14 +103,32 @@ describe('createLoanPlan', () => {
   });
 });
 
+describe('getRelatedSeriesTransactions', () => {
+  it('retorna toda a série ou apenas a atual e futuras pendentes', () => {
+    const series = createTransactionSeries({
+      amount: 300,
+      type: 'expense',
+      status: 'paid',
+      description: 'Curso',
+      categoryLabel: 'Educação',
+      categoryIcon: '📚',
+      date: '2026-08-10',
+      installments: 3,
+    });
+    expect(getRelatedSeriesTransactions(series, series[1], 'all')).toHaveLength(3);
+    expect(getRelatedSeriesTransactions(series, series[1], 'pending-from-current').map((item) => item.installment)).toEqual(['2/3', '3/3']);
+  });
+});
+
 describe('parseBackup', () => {
   it('aceita backups antigos e normaliza campos novos', () => {
     const result = parseBackup({
       transactions: [transaction({})],
-      cards: [],
+      cards: [{ id: 'c1', bankName: 'Nubank', dueDay: 10, creditLimit: 4500 }],
       exportDate: '2026-01-01T00:00:00.000Z',
     });
     expect(result?.version).toBe(5);
+    expect(result?.cards[0]?.creditLimit).toBe(4500);
     expect(result?.goals).toEqual([]);
     expect(result?.budgets).toEqual({});
     expect(result?.investments).toEqual([]);

@@ -136,10 +136,16 @@ export function AssistantView({ onNotice }: { onNotice: (message: string) => voi
   const formRef = useRef<HTMLFormElement>(null);
 
   const assistantInput: FinancialAssistantInput = useMemo(() => ({
-    transactions: store.transactions, budgets: store.budgets, goals: store.goals,
-    currentDate: store.currentDate, userName: store.userName,
-  }), [store.transactions, store.budgets, store.goals, store.currentDate, store.userName]);
-  const insights = useMemo(() => deriveFinancialInsights(assistantInput), [assistantInput]);
+    transactions: store.transactions,
+    budgets: store.budgets,
+    goals: store.goals,
+    cards: store.cards,
+    investments: store.investments,
+    loans: store.loans,
+    currentDate: store.currentDate,
+    userName: store.userName,
+  }), [store.transactions, store.budgets, store.goals, store.cards, store.investments, store.loans, store.currentDate, store.userName]);
+  const insights = useMemo(() => deriveFinancialInsights(assistantInput, store.isPrivacyMode), [assistantInput, store.isPrivacyMode]);
 
   const activate = () => {
     window.localStorage.setItem(CONSENT_KEY, 'accepted');
@@ -190,7 +196,7 @@ export function AssistantView({ onNotice }: { onNotice: (message: string) => voi
     if (action.type === 'create_goal') store.addGoal({ id: newId(), name: action.args.name, target: action.args.target, current: 0, emoji: '🎯' });
     if (action.type === 'add_goal_progress') {
       const goal = store.goals.find((item) => item.id === action.args.goalId);
-      if (goal) store.updateGoal(goal.id, { current: Math.min(goal.target, goal.current + action.args.amount) });
+      if (goal) store.updateGoal(goal.id, { current: Math.round((goal.current + action.args.amount) * 100) / 100 });
     }
     if (action.type === 'mark_transaction') store.updateTransaction(action.args.transactionId, { status: action.args.status });
     setPendingActions((current) => current.filter((item) => item.id !== action.id));

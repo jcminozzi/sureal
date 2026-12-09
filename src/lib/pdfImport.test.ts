@@ -16,11 +16,12 @@ describe('leitura de texto extraído de PDFs bancários', () => {
     expect(rows[1]).toMatchObject({ amount: 300, type: 'income' });
   });
 
-  it('entende datas por mês abreviado em faturas de cartão', () => {
+  it('entende datas por mês abreviado em faturas de cartão e ignora pagamento da fatura anterior', () => {
     const rows = parsePdfStatementText(`
       FATURA DO CARTÃO DE CRÉDITO
       Vencimento 05/09/2026
       Data Estabelecimento Valor
+      10 AGO PAGAMENTO RECEBIDO -850,00
       20 AGO AMAZON.COM.BR 189,90
       18 AGO IFOOD 42,50
     `);

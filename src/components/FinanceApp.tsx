@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { addMonths, format, isSameMonth, parseISO, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Check, CreditCard, Eye, EyeOff, FileUp, Flag, Gauge, LayoutDashboard, Landmark, ListFilter, LockKeyhole, Moon, Plus, Search, Settings, Sparkles, Sun, Target, Trash2, Wallet, X } from 'lucide-react';
-import { EXPENSE_CATEGORIES } from '../constants/categories';
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Check, CreditCard, Eye, EyeOff, FileUp, Flag, Gauge, LayoutDashboard, Landmark, ListFilter, LockKeyhole, Minus, Moon, Plus, Search, Settings, Sparkles, Sun, Target, Trash2, Wallet, X } from 'lucide-react';
+import { CATEGORIES, EXPENSE_CATEGORIES } from '../constants/categories';
 import {
   createTransactionSeries,
   formatCurrency,
   getCategorySpending,
+  getRelatedSeriesTransactions,
   isTransactionInMonth,
   parseMoneyInput,
 } from '../lib/finance';
@@ -14,7 +15,7 @@ import { useStore } from '../store/useStore';
 import type { Goal, Transaction, TransactionDraft, TransactionType } from '../types';
 import { SettingsPanel, type SettingsSection } from './SettingsPanel';
 import { CategoryIcon } from './CategoryIcon';
-import { Dashboard } from './Dashboard';
+import { Dashboard, type NavigateTransactionsOptions } from './Dashboard';
 import { AssistantView } from './AssistantView';
 import { AccountPanel } from './AccountPanel';
 import { TransactionForm } from './TransactionForm';
@@ -25,6 +26,14 @@ const ImportPanel = lazy(() => import('./ImportPanel').then((module) => ({ defau
 type View = 'assistant' | 'overview' | 'transactions' | 'budgets' | 'goals' | 'wealth';
 type TransactionFilter = 'all' | 'income' | 'expense';
 type StatusFilter = 'all' | 'paid' | 'pending';
+type SortMode = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc';
+
+interface ToastNotice {
+  message: string;
+  undo?: () => void;
+  extraLabel?: string;
+  onExtra?: () => void;
+}
 
 const formatDate = (date: string) => {
   try {
@@ -89,7 +98,7 @@ function BudgetRow({ category, amount, spent, hidden, onSave }: {
     <article className={`budget-row ${isOver ? 'is-over' : ''}`}>
       <div className="budget-row__title"><span aria-hidden="true"><CategoryIcon label={category.label} size={21} /></span><div><strong>{category.label}</strong><small>{amount > 0 ? `${formatCurrency(spent, hidden)} de ${formatCurrency(amount, hidden)}` : `${formatCurrency(spent, hidden)} gastos neste mês`}</small></div></div>
       <div className="budget-row__meter" aria-label={amount > 0 ? `${percentage}% do limite usado` : 'Sem limite definido'}><span style={{ width: `${Math.min(100, percentage)}%`, background: category.color }} /></div>
-      <div className="budget-row__editor"><span>R$</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Sem limite" aria-label={`Limite para ${category.label}`} /><button className="button button--small" onClick={() => onSave(parseMoneyInput(value))}>Salvar</button></div>
+      <form className="budget-row__editor" onSubmit={(event) => { event.preventDefault(); onSave(parseMoneyInput(value)); }}><span>R$</span><input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Sem limite" aria-label={`Limite para ${category.label}`} /><button className="button button--small" type="submit">Salvar</button></form>
       {isOver && <small className="budget-row__warning">Limite ultrapassado em {formatCurrency(spent - amount, hidden)}</small>}
     </article>
   );
@@ -98,15 +107,18 @@ function BudgetRow({ category, amount, spent, hidden, onSave }: {
 function GoalCard({ goal, hidden, onUpdate, onDelete }: {
   goal: Goal;
   hidden: boolean;
-  onUpdate: (changes: Partial<Goal>) => void;
+  onUpdate: (changes: Partial<Goal>, message?: string) => void;
   onDelete: () => void;
 }) {
   const [deposit, setDeposit] = useState('');
   const progress = goal.target > 0 ? Math.min(100, Math.round((goal.current / goal.target) * 100)) : 0;
-  const addDeposit = () => {
+  const adjustGoal = (direction: 1 | -1) => {
     const amount = parseMoneyInput(deposit);
     if (amount <= 0) return;
-    onUpdate({ current: Math.min(goal.target, goal.current + amount) });
+    const nextCurrent = direction > 0
+      ? Math.round((goal.current + amount) * 100) / 100
+      : Math.max(0, Math.round((goal.current - amount) * 100) / 100);
+    onUpdate({ current: nextCurrent }, direction > 0 ? 'Valor adicionado à meta.' : 'Valor retirado da meta.');
     setDeposit('');
   };
   return (
@@ -114,7 +126,17 @@ function GoalCard({ goal, hidden, onUpdate, onDelete }: {
       <header><span><Target size={22} /></span><div><strong>{goal.name}</strong><small>{progress}% concluído</small></div><button className="icon-button icon-button--danger" onClick={onDelete} aria-label={`Excluir meta ${goal.name}`}><Trash2 size={16} /></button></header>
       <div className="goal-card__values"><strong>{formatCurrency(goal.current, hidden)}</strong><span>de {formatCurrency(goal.target, hidden)}</span></div>
       <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
-      {progress < 100 ? <div className="goal-card__deposit"><span>R$</span><input inputMode="decimal" aria-label={`Valor para guardar em ${goal.name}`} value={deposit} onChange={(event) => setDeposit(event.target.value)} placeholder="Quanto guardou?" /><button className="button button--small" onClick={addDeposit}>Somar</button></div> : <div className="goal-card__complete"><BadgeCheck size={18} /> Meta alcançada!</div>}
+      {progress >= 100 && <div className="goal-card__complete"><BadgeCheck size={18} /> Meta alcançada!</div>}
+      <form className="goal-card__deposit" onSubmit={(event) => { event.preventDefault(); adjustGoal(1); }}>
+        <span>R$</span>
+        <input inputMode="decimal" aria-label={`Valor para movimentar em ${goal.name}`} value={deposit} onChange={(event) => setDeposit(event.target.value)} placeholder={progress >= 100 ? 'Ajustar ou somar' : 'Quanto guardou?'} />
+        {goal.current > 0 && parseMoneyInput(deposit) > 0 && (
+          <button className="button button--small" type="button" onClick={() => adjustGoal(-1)} aria-label={`Retirar de ${goal.name}`} title="Retirar valor">
+            <Minus size={13} />
+          </button>
+        )}
+        <button className="button button--small" type="submit">Somar</button>
+      </form>
     </article>
   );
 }
@@ -129,7 +151,9 @@ export function FinanceApp() {
   const [initialType, setInitialType] = useState<TransactionType>('expense');
   const [allMonths, setAllMonths] = useState(false);
   const [cardFilter, setCardFilter] = useState('');
-  const [notice, setNotice] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [sortBy, setSortBy] = useState<SortMode>('date-desc');
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(null), 8000); return () => window.clearTimeout(timer); }, [notice]);
   const [importOpen, setImportOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -157,11 +181,45 @@ export function FinanceApp() {
     const query = search.trim().toLocaleLowerCase('pt-BR');
     return [...(allMonths ? store.transactions : monthlyTransactions)]
       .filter((transaction) => !cardFilter || transaction.cardId === cardFilter)
+      .filter((transaction) => !categoryFilter || transaction.categoryLabel === categoryFilter)
       .filter((transaction) => typeFilter === 'all' || transaction.type === typeFilter)
       .filter((transaction) => statusFilter === 'all' || transaction.status === statusFilter)
       .filter((transaction) => !query || `${transaction.description} ${transaction.categoryLabel}`.toLocaleLowerCase('pt-BR').includes(query))
-      .sort((a, b) => b.date.localeCompare(a.date));
-  }, [allMonths, cardFilter, store.transactions, monthlyTransactions, search, statusFilter, typeFilter]);
+      .sort((a, b) => {
+        if (sortBy === 'date-asc') return a.date.localeCompare(b.date);
+        if (sortBy === 'amount-desc') return b.amount - a.amount || b.date.localeCompare(a.date);
+        if (sortBy === 'amount-asc') return a.amount - b.amount || b.date.localeCompare(a.date);
+        return b.date.localeCompare(a.date);
+      });
+  }, [allMonths, cardFilter, categoryFilter, store.transactions, monthlyTransactions, search, sortBy, statusFilter, typeFilter]);
+
+  const filteredTotals = useMemo(() => filteredTransactions.reduce(
+    (acc, item) => {
+      if (item.type === 'income') acc.income += item.amount;
+      else acc.expense += item.amount;
+      return acc;
+    },
+    { income: 0, expense: 0 },
+  ), [filteredTransactions]);
+
+  const hasActiveFilters = Boolean(search.trim() || cardFilter || categoryFilter || typeFilter !== 'all' || statusFilter !== 'all' || allMonths);
+  const clearFilters = () => {
+    setSearch('');
+    setCardFilter('');
+    setCategoryFilter('');
+    setTypeFilter('all');
+    setStatusFilter('all');
+    setAllMonths(false);
+  };
+
+  const editingSeriesAll = useMemo(
+    () => (editingTransaction ? getRelatedSeriesTransactions(store.transactions, editingTransaction, 'all') : []),
+    [editingTransaction, store.transactions],
+  );
+  const editingSeriesPending = useMemo(
+    () => (editingTransaction ? getRelatedSeriesTransactions(store.transactions, editingTransaction, 'pending-from-current') : []),
+    [editingTransaction, store.transactions],
+  );
 
   const totalBudget = Object.values(store.budgets).reduce((total, amount) => total + Number(amount || 0), 0);
   const budgetedSpent = Object.entries(store.budgets).reduce((total, [category]) => total + (categorySpending[category] ?? 0), 0);
@@ -177,9 +235,61 @@ export function FinanceApp() {
     store.setCurrentDate(parseISO(items[0].date));
     setNotice({ message: items.length > 1 ? `${items.length} lançamentos adicionados.` : 'Lançamento adicionado.' });
   };
+  const deleteSeries = (target: Transaction, mode: 'pending-from-current' | 'all') => {
+    const related = getRelatedSeriesTransactions(useStore.getState().transactions, target, mode);
+    store.deleteTransactions(related.map((item) => item.id));
+    setNotice({
+      message: `${related.length} lançamentos da série excluídos.`,
+      undo: () => {
+        const existingIds = new Set(useStore.getState().transactions.map((item) => item.id));
+        const missing = related.filter((item) => !existingIds.has(item.id));
+        if (missing.length > 0) store.addTransactions(missing);
+      },
+    });
+  };
   const deleteTransaction = (transaction: Transaction) => {
+    const relatedAll = getRelatedSeriesTransactions(store.transactions, transaction, 'all');
+    const remainingSeries = relatedAll.filter((item) => item.id !== transaction.id);
     store.deleteTransaction(transaction.id);
-    setNotice({ message: 'Lançamento excluído.', undo: () => { if (!useStore.getState().transactions.some((item) => item.id === transaction.id)) store.addTransactions([transaction]); } });
+    setNotice({
+      message: 'Lançamento excluído.',
+      undo: () => {
+        if (!useStore.getState().transactions.some((item) => item.id === transaction.id)) store.addTransactions([transaction]);
+      },
+      ...(remainingSeries.length > 0
+        ? {
+            extraLabel: `Excluir série (${remainingSeries.length})`,
+            onExtra: () => {
+              store.deleteTransactions(remainingSeries.map((item) => item.id));
+              setNotice({
+                message: `Série excluída (${relatedAll.length} lançamentos).`,
+                undo: () => {
+                  const existingIds = new Set(useStore.getState().transactions.map((item) => item.id));
+                  const missing = relatedAll.filter((item) => !existingIds.has(item.id));
+                  if (missing.length > 0) store.addTransactions(missing);
+                },
+              });
+            },
+          }
+        : {}),
+    });
+  };
+  const payCardInvoice = (cardName: string, transactionIds: string[]) => {
+    if (transactionIds.length === 0) return;
+    store.updateTransactions(transactionIds, { status: 'paid' });
+    setNotice({
+      message: `Fatura ${cardName} marcada como paga (${transactionIds.length} ${transactionIds.length === 1 ? 'item' : 'itens'}).`,
+      undo: () => store.updateTransactions(transactionIds, { status: 'pending' }),
+    });
+  };
+  const navigateToTransactions = (options: NavigateTransactionsOptions = {}) => {
+    setTypeFilter(options.type ?? 'all');
+    setStatusFilter(options.status ?? 'all');
+    setAllMonths(Boolean(options.allMonths));
+    setCategoryFilter(options.category ?? '');
+    setCardFilter(options.cardId ?? '');
+    setSearch('');
+    setView('transactions');
   };
   const addGoal = (event: FormEvent) => {
     event.preventDefault();
@@ -240,20 +350,46 @@ export function FinanceApp() {
           <div key={view} className="view-transition">
           {view === 'assistant' && <AssistantView onNotice={(message) => setNotice({ message })} />}
           {view === 'overview' && <Dashboard transactions={monthlyTransactions} onNew={openNewTransaction} onImport={() => setImportOpen(true)} onCards={() => setSettingsSection('cards')} onBudget={() => setView('budgets')}
-            onTransactions={(filter = 'all', history = false, category = '') => { setTypeFilter(filter === 'pending' ? 'all' : filter); setStatusFilter(filter === 'pending' ? 'pending' : 'all'); setAllMonths(history); setSearch(category); setCardFilter(''); setView('transactions'); }}
+            onTransactions={navigateToTransactions}
+            onPayInvoice={payCardInvoice}
             onEdit={(transaction) => { setEditingTransaction(transaction); setTransactionModal(true); }}
             renderTransaction={(transaction) => <TransactionItem key={transaction.id} transaction={transaction} cardName={cardsById[transaction.cardId ?? '']} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />} />}
 
           {view === 'transactions' && (
             <section className="panel transactions-panel">
               <header className="panel__header panel__header--wrap"><div><span className="eyebrow">{filteredTransactions.length} lançamentos · {allMonths ? 'Todo o histórico' : currentMonthLabel}</span><h2>Seus lançamentos</h2></div><div className="panel-actions"><button className="button button--secondary" onClick={() => setImportOpen(true)}><FileUp size={17} /> Importar extrato</button><button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar</button></div></header>
-              <div className="history-tools"><label className="history-toggle"><input type="checkbox" checked={allMonths} onChange={(event) => setAllMonths(event.target.checked)} /> Buscar em todo o histórico</label>{store.cards.length > 0 && <select aria-label="Filtrar por cartão" value={cardFilter} onChange={(event) => setCardFilter(event.target.value)}><option value="">Todos os cartões</option>{store.cards.map((card) => <option key={card.id} value={card.id}>{card.bankName}</option>)}</select>}</div>
-              <div className="filters">
+              <div className="history-tools">
+                <label className="history-toggle"><input type="checkbox" checked={allMonths} onChange={(event) => setAllMonths(event.target.checked)} /> Buscar em todo o histórico</label>
+                <div className="history-tools__selects">
+                  {store.cards.length > 0 && <select aria-label="Filtrar por cartão" value={cardFilter} onChange={(event) => setCardFilter(event.target.value)}><option value="">Todos os cartões</option>{store.cards.map((card) => <option key={card.id} value={card.id}>{card.bankName}</option>)}</select>}
+                  <select aria-label="Ordenar lançamentos" value={sortBy} onChange={(event) => setSortBy(event.target.value as SortMode)}>
+                    <option value="date-desc">Mais recentes</option>
+                    <option value="date-asc">Mais antigos</option>
+                    <option value="amount-desc">Maior valor</option>
+                    <option value="amount-asc">Menor valor</option>
+                  </select>
+                </div>
+              </div>
+              <div className="filters filters--four">
                 <label className="search-field"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Buscar lançamento ou categoria" placeholder="Buscar lançamento ou categoria" />{search && <button onClick={() => setSearch('')} aria-label="Limpar busca"><X size={16} /></button>}</label>
+                <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Filtrar por categoria">
+                  <option value="">Todas as categorias</option>
+                  {CATEGORIES.map((category) => <option key={category.id} value={category.label}>{category.label}</option>)}
+                </select>
                 <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as TransactionFilter)} aria-label="Filtrar por tipo"><option value="all">Entradas e saídas</option><option value="expense">Somente saídas</option><option value="income">Somente entradas</option></select>
                 <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} aria-label="Filtrar por status"><option value="all">Todos os status</option><option value="paid">Pagos/recebidos</option><option value="pending">Pendentes</option></select>
               </div>
-              {filteredTransactions.length === 0 ? <EmptyState title="Nada encontrado" text={allMonths ? 'Tente mudar os filtros ou a busca no histórico.' : monthlyTransactions.length === 0 ? 'Este mês ainda não tem lançamentos.' : 'Tente mudar os filtros ou a busca.'} action={monthlyTransactions.length === 0 ? <button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar lançamento</button> : undefined} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => <TransactionItem key={transaction.id} transaction={transaction} cardName={transaction.cardId ? cardsById[transaction.cardId] : undefined} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />)}</div>}
+              {(filteredTransactions.length > 0 || hasActiveFilters) && (
+                <div className="filtered-summary" aria-label="Resumo dos lançamentos filtrados">
+                  <div className="filtered-summary__totals">
+                    <span>Entradas: <strong className="is-income">+{formatCurrency(filteredTotals.income, store.isPrivacyMode)}</strong></span>
+                    <span>Saídas: <strong className="is-expense">−{formatCurrency(filteredTotals.expense, store.isPrivacyMode)}</strong></span>
+                    <span>Saldo do recorte: <strong>{formatCurrency(filteredTotals.income - filteredTotals.expense, store.isPrivacyMode)}</strong></span>
+                  </div>
+                  {hasActiveFilters && <button className="text-button" onClick={clearFilters}><X size={14} /> Limpar filtros</button>}
+                </div>
+              )}
+              {filteredTransactions.length === 0 ? <EmptyState title="Nada encontrado" text={allMonths ? 'Tente mudar os filtros ou a busca no histórico.' : monthlyTransactions.length === 0 ? 'Este mês ainda não tem lançamentos.' : 'Tente mudar os filtros ou a busca.'} action={hasActiveFilters ? <button className="button button--secondary" onClick={clearFilters}>Limpar filtros</button> : monthlyTransactions.length === 0 ? <button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar lançamento</button> : undefined} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => <TransactionItem key={transaction.id} transaction={transaction} cardName={transaction.cardId ? cardsById[transaction.cardId] : undefined} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />)}</div>}
             </section>
           )}
 
@@ -268,7 +404,7 @@ export function FinanceApp() {
             <div className="view-stack">
               <section className="goal-hero"><div><span className="eyebrow">Planos com propósito</span><h2>Planos que saem do papel.</h2><p>Crie metas e atualize o progresso sempre que guardar um valor.</p></div><Flag size={48} /></section>
               <form className="goal-form panel" onSubmit={addGoal}><label className="field"><span>Nome da meta</span><input value={goalName} onChange={(event) => setGoalName(event.target.value)} placeholder="Ex.: viagem, reserva, notebook" /></label><label className="field"><span>Valor desejado</span><div className="money-input"><span>R$</span><input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(event.target.value)} placeholder="0,00" /></div></label><button className="button button--primary" type="submit" disabled={!goalName.trim() || parseMoneyInput(goalTarget) <= 0}><Plus size={17} /> Criar meta</button></form>
-              {store.goals.length === 0 ? <div className="panel"><EmptyState title="Nenhuma meta ainda" text="Escolha algo importante para você e acompanhe cada passo." /></div> : <section className="goals-grid">{store.goals.map((goal) => <GoalCard key={goal.id} goal={goal} hidden={store.isPrivacyMode} onUpdate={(changes) => { store.updateGoal(goal.id, changes); setNotice({ message: 'Valor adicionado à meta.' }); }} onDelete={() => window.confirm(`Excluir a meta “${goal.name}”?`) && store.deleteGoal(goal.id)} />)}</section>}
+              {store.goals.length === 0 ? <div className="panel"><EmptyState title="Nenhuma meta ainda" text="Escolha algo importante para você e acompanhe cada passo." /></div> : <section className="goals-grid">{store.goals.map((goal) => <GoalCard key={goal.id} goal={goal} hidden={store.isPrivacyMode} onUpdate={(changes, msg) => { store.updateGoal(goal.id, changes); setNotice({ message: msg ?? 'Meta atualizada.' }); }} onDelete={() => window.confirm(`Excluir a meta “${goal.name}”?`) && store.deleteGoal(goal.id)} />)}</section>}
             </div>
           )}
 
@@ -280,11 +416,11 @@ export function FinanceApp() {
       <nav className="mobile-nav" aria-label="Navegação no celular">{navItems.map((item) => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'is-active' : ''} onClick={() => setView(item.id)}>{item.icon}<span>{item.id === 'assistant' ? 'IQ' : item.id === 'overview' ? 'Início' : item.id === 'transactions' ? 'Extrato' : item.id === 'budgets' ? 'Limites' : item.label}</span></button>)}</nav>
       <button className="mobile-fab" onClick={() => openNewTransaction()} aria-label="Novo lançamento"><Plus size={22} /><span>Novo</span></button>
 
-      {transactionModal && <TransactionForm initialType={initialType} initialDate={format(isSameMonth(store.currentDate, new Date()) ? new Date() : store.currentDate, 'yyyy-MM-dd')} onOpenCards={() => setSettingsSection('cards')} cards={store.cards} transaction={editingTransaction} onClose={() => { setTransactionModal(false); setEditingTransaction(null); }} onCreate={createTransaction} onUpdate={(id, changes) => { store.updateTransaction(id, changes); setNotice({ message: 'Lançamento atualizado.' }); }} />}
-      {importOpen && <Suspense fallback={<div className="toast" role="status">Abrindo importação…</div>}><ImportPanel onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setView('transactions'); setSearch(''); setTypeFilter('all'); setStatusFilter('all'); setCardFilter(''); setAllMonths(false); }} /></Suspense>}
+      {transactionModal && <TransactionForm initialType={initialType} initialDate={format(isSameMonth(store.currentDate, new Date()) ? new Date() : store.currentDate, 'yyyy-MM-dd')} onOpenCards={() => setSettingsSection('cards')} cards={store.cards} transaction={editingTransaction} seriesCount={editingSeriesAll.length} pendingSeriesCount={editingSeriesPending.length} onDeleteSeries={editingTransaction ? (mode) => deleteSeries(editingTransaction, mode) : undefined} onClose={() => { setTransactionModal(false); setEditingTransaction(null); }} onCreate={createTransaction} onUpdate={(id, changes) => { store.updateTransaction(id, changes); setNotice({ message: 'Lançamento atualizado.' }); }} />}
+      {importOpen && <Suspense fallback={<div className="toast" role="status">Abrindo importação…</div>}><ImportPanel onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setView('transactions'); clearFilters(); }} /></Suspense>}
       {settingsSection && <SettingsPanel initialSection={settingsSection} onClose={() => setSettingsSection(null)} onOpenImporter={() => { setSettingsSection(null); setImportOpen(true); }} />}
       {accountOpen && <AccountPanel onClose={() => { setAccountOpen(false); const url = new URL(window.location.href); url.searchParams.delete('account'); window.history.replaceState(null, '', url); }} />}
-      {notice && <div className="toast" role="status"><span className="toast-icon"><Check size={17} /></span><span>{notice.message}</span>{notice.undo && <button onClick={() => { notice.undo?.(); setNotice({ message: 'Ação desfeita.' }); }}>Desfazer</button>}<button className="toast-close" aria-label="Fechar aviso" onClick={() => setNotice(null)}><X size={17} /></button></div>}
+      {notice && <div className="toast" role="status"><span className="toast-icon"><Check size={17} /></span><span>{notice.message}</span>{notice.extraLabel && notice.onExtra && <button className="toast-extra" onClick={notice.onExtra}>{notice.extraLabel}</button>}{notice.undo && <button onClick={() => { notice.undo?.(); setNotice({ message: 'Ação desfeita.' }); }}>Desfazer</button>}<button className="toast-close" aria-label="Fechar aviso" onClick={() => setNotice(null)}><X size={17} /></button></div>}
     </div>
   );
 }

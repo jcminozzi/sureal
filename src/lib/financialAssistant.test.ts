@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionFromToolCall, buildFinancialSnapshot, transactionFromAssistantAction, type FinancialAssistantInput } from './financialAssistant';
+import { actionFromToolCall, buildFinancialSnapshot, deriveFinancialInsights, transactionFromAssistantAction, type FinancialAssistantInput } from './financialAssistant';
 import type { Transaction } from '../types';
 
 const transaction = (changes: Partial<Transaction> = {}): Transaction => ({
@@ -41,5 +41,20 @@ describe('financial assistant', () => {
     expect(actionFromToolCall('set_budget', { categoryLabel: 'Categoria inventada', amount: 100 }, input())).toBeNull();
     expect(actionFromToolCall('add_goal_progress', { goalId: 'missing', amount: 100 }, input())).toBeNull();
     expect(actionFromToolCall('mark_transaction', { transactionId: 'missing', status: 'paid' }, input())).toBeNull();
+  });
+
+  it('inclui resumo de cartões e patrimônio e oculta valores no modo privacidade', () => {
+    const data = input({
+      cards: [{ id: 'card-1', bankName: 'Nubank', dueDay: 10, closingDay: 3, creditLimit: 3000 }],
+      investments: [{ id: 'inv-1', name: 'Tesouro Selic', type: 'treasury', institution: 'Tesouro', investedAmount: 1000, currentValue: 1120, updatedAt: '2026-09-10' }],
+      transactions: [transaction({ cardId: 'card-1', status: 'pending', amount: 650 })],
+    });
+    const snapshot = buildFinancialSnapshot(data);
+    expect(snapshot.cards[0]).toMatchObject({ name: 'Nubank', monthTotal: 650, monthPending: 650 });
+    expect(snapshot.wealth.currentInvestmentsValue).toBe(1120);
+
+    const hiddenInsights = deriveFinancialInsights(data, true);
+    expect(hiddenInsights.every((item) => !/\d{3}/.test(`${item.title} ${item.detail}`))).toBe(true);
+    expect(hiddenInsights.some((item) => `${item.title} ${item.detail}`.includes('R$ ••••'))).toBe(true);
   });
 });

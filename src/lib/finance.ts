@@ -128,6 +128,32 @@ const buildTransactionSeries = (draft: TransactionDraft, splitGroupId?: string, 
   });
 };
 
+export const getRelatedSeriesTransactions = (
+  transactions: Transaction[],
+  target: Transaction,
+  mode: 'all' | 'pending-from-current' = 'all',
+): Transaction[] => {
+  if (target.loanId) return [target];
+  const groupKey = target.splitGroupId
+    ? { field: 'splitGroupId' as const, value: target.splitGroupId }
+    : target.recurringGroupId
+      ? { field: 'recurringGroupId' as const, value: target.recurringGroupId }
+      : null;
+  if (!groupKey) return [target];
+
+  const groupItems = transactions
+    .filter((item) => item[groupKey.field] === groupKey.value)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (groupItems.length <= 1) return [target];
+  if (mode === 'all') return groupItems;
+
+  const targetDay = target.date.slice(0, 10);
+  return groupItems.filter(
+    (item) => item.id === target.id || (item.status === 'pending' && item.date.slice(0, 10) >= targetDay),
+  );
+};
+
 export const createTransactionSeries = (draft: TransactionDraft): Transaction[] => {
   if (draft.type === 'expense' && draft.paymentSplits && draft.paymentSplits.length > 0) {
     const splitGroupId = createId();
@@ -226,7 +252,12 @@ export const parseBackup = (value: unknown): BackupData | null => {
     categoryLabel: String(item.categoryLabel ?? 'Outros gastos'),
     categoryIcon: String(item.categoryIcon ?? '📦'),
   }));
-  const cards = value.cards.filter((item): item is Card => isRecord(item) && typeof item.id === 'string' && typeof item.bankName === 'string');
+  const cards = value.cards
+    .filter((item): item is Card => isRecord(item) && typeof item.id === 'string' && typeof item.bankName === 'string')
+    .map((card) => ({
+      ...card,
+      creditLimit: Number.isFinite(Number(card.creditLimit)) && Number(card.creditLimit) > 0 ? Number(card.creditLimit) : undefined,
+    }));
   const goals = Array.isArray(value.goals)
     ? value.goals.filter((item): item is Goal => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string')
     : [];
