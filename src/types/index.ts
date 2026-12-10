@@ -168,3 +168,19 @@ export interface BackupData {
   userName: string;
   theme: Theme;
 }
+
+export type SnapshotOrigin = 'manual' | 'auto';
+
+export interface DataSnapshot {
+  id: string;
+  label: string;
+  origin: SnapshotOrigin;
+  createdAt: string;
+  summary: {
+    transactionsCount: number;
+    cardsCount: number;
+    goalsCount: number;
+    balance: number;
+  };
+  data: BackupData;
+}

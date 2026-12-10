@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { del, get, set as setIdb } from 'idb-keyval';
-import type { BackupData, Budgets, Card, Goal, ImportRule, Investment, Loan, Theme, Transaction } from '../types';
+import { appendSnapshotCapped, createDataSnapshot } from '../lib/versions';
+import type { BackupData, Budgets, Card, DataSnapshot, Goal, ImportRule, Investment, Loan, SnapshotOrigin, Theme, Transaction } from '../types';
 
 const STORAGE_KEY = 'meusgastinhos-storage';
 
@@ -38,6 +39,7 @@ export interface AppState {
   investments: Investment[];
   loans: Loan[];
   importRules: ImportRule[];
+  snapshots: DataSnapshot[];
   userName: string;
   theme: Theme;
   isPrivacyMode: boolean;
@@ -67,6 +69,9 @@ export interface AppState {
   setIsPrivacyMode: (hidden: boolean) => void;
   setCurrentDate: (date: Date | ((previous: Date) => Date)) => void;
   replaceFromBackup: (data: BackupData) => void;
+  saveSnapshot: (label: string, origin?: SnapshotOrigin) => DataSnapshot;
+  restoreSnapshot: (id: string) => boolean;
+  deleteSnapshot: (id: string) => void;
   clearAllData: () => void;
   setHasHydrated: (hydrated: boolean) => void;
 }
@@ -82,6 +87,7 @@ const normalizePersistedState = (persisted: unknown): Partial<AppState> => {
     investments: Array.isArray(data.investments) ? data.investments : [],
     loans: Array.isArray(data.loans) ? data.loans : [],
     importRules: Array.isArray(data.importRules) ? data.importRules : [],
+    snapshots: Array.isArray(data.snapshots) ? data.snapshots : [],
     userName: typeof data.userName === 'string' ? data.userName : '',
     theme: data.theme === 'dark' ? 'dark' : 'light',
     isPrivacyMode: Boolean(data.isPrivacyMode),
@@ -98,6 +104,7 @@ export const useStore = create<AppState>()(
       investments: [],
       loans: [],
       importRules: [],
+      snapshots: [],
       userName: '',
       theme: 'light',
       isPrivacyMode: false,
@@ -160,31 +167,79 @@ export const useStore = create<AppState>()(
       setCurrentDate: (date) =>
         set((state) => ({ currentDate: typeof date === 'function' ? date(state.currentDate) : date })),
       replaceFromBackup: (data) =>
-        set({
-          transactions: data.transactions,
-          cards: data.cards,
-          goals: data.goals,
-          budgets: data.budgets,
-          investments: data.investments,
-          loans: data.loans,
-          importRules: data.importRules,
-          userName: data.userName,
-          theme: data.theme,
-          isPrivacyMode: false,
-          currentDate: new Date(),
+        set((state) => {
+          const hasExistingData = state.transactions.length > 0 || state.cards.length > 0 || state.goals.length > 0;
+          const snapshots = hasExistingData
+            ? appendSnapshotCapped(state.snapshots, createDataSnapshot(state, 'Ponto automático antes da restauração', 'auto'))
+            : state.snapshots;
+          return {
+            transactions: data.transactions,
+            cards: data.cards,
+            goals: data.goals,
+            budgets: data.budgets,
+            investments: data.investments,
+            loans: data.loans,
+            importRules: data.importRules,
+            snapshots,
+            userName: data.userName,
+            theme: data.theme,
+            isPrivacyMode: false,
+            currentDate: new Date(),
+          };
         }),
+      saveSnapshot: (label, origin = 'manual') => {
+        let created!: DataSnapshot;
+        set((state) => {
+          created = createDataSnapshot(state, label, origin);
+          return { snapshots: appendSnapshotCapped(state.snapshots, created) };
+        });
+        return created;
+      },
+      restoreSnapshot: (id) => {
+        let restored = false;
+        set((state) => {
+          const target = state.snapshots.find((item) => item.id === id);
+          if (!target) return state;
+          restored = true;
+          const safety = createDataSnapshot(state, `Antes de voltar para “${target.label}”`, 'auto');
+          return {
+            transactions: target.data.transactions.map((item) => ({ ...item })),
+            cards: target.data.cards.map((item) => ({ ...item })),
+            goals: target.data.goals.map((item) => ({ ...item })),
+            budgets: { ...target.data.budgets },
+            investments: target.data.investments.map((item) => ({ ...item })),
+            loans: target.data.loans.map((item) => ({ ...item, paymentTransactionIds: [...item.paymentTransactionIds] })),
+            importRules: target.data.importRules.map((item) => ({ ...item })),
+            snapshots: appendSnapshotCapped(state.snapshots, safety),
+            userName: target.data.userName,
+            theme: target.data.theme,
+            isPrivacyMode: false,
+            currentDate: new Date(),
+          };
+        });
+        return restored;
+      },
+      deleteSnapshot: (id) =>
+        set((state) => ({ snapshots: state.snapshots.filter((item) => item.id !== id) })),
       clearAllData: () =>
-        set({
-          transactions: [],
-          cards: [],
-          goals: [],
-          budgets: {},
-          investments: [],
-          loans: [],
-          importRules: [],
-          userName: '',
-          isPrivacyMode: false,
-          currentDate: new Date(),
+        set((state) => {
+          const hasExistingData = state.transactions.length > 0 || state.cards.length > 0 || state.goals.length > 0;
+          const snapshots = hasExistingData
+            ? appendSnapshotCapped(state.snapshots, createDataSnapshot(state, 'Backup automático antes de limpar dados', 'auto'))
+            : state.snapshots;
+          return {
+            transactions: [],
+            cards: [],
+            goals: [],
+            budgets: {},
+            investments: [],
+            loans: [],
+            importRules: [],
+            snapshots,
+            userName: '',
+            isPrivacyMode: false,
+            currentDate: new Date(),
+          };
         }),
       setHasHydrated: (hasHydrated) => set({ hasHydrated }),
     }),
@@ -201,6 +256,7 @@ export const useStore = create<AppState>()(
         investments: state.investments,
         loans: state.loans,
         importRules: state.importRules,
+        snapshots: state.snapshots,
         userName: state.userName,
         theme: state.theme,
         isPrivacyMode: state.isPrivacyMode,

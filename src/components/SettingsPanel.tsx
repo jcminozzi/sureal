@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { CreditCard, Download, FileDown, FileUp, HardDrive, Moon, Plus, ShieldCheck, Sun, Trash2, Upload, UserRound, X } from 'lucide-react';
+import { CreditCard, Download, FileDown, FileUp, HardDrive, History, Moon, Plus, ShieldCheck, Sun, Trash2, Upload, UserRound, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { CARD_PRESETS } from '../constants/cardPresets';
 import { formatCurrency, parseBackup, parseMoneyInput } from '../lib/finance';
@@ -7,7 +7,7 @@ import { useStore } from '../store/useStore';
 import type { BackupData, Card } from '../types';
 
 export type SettingsSection = 'profile' | 'cards' | 'data';
-interface SettingsPanelProps { initialSection?: SettingsSection; onClose: () => void; onOpenImporter: () => void }
+interface SettingsPanelProps { initialSection?: SettingsSection; onClose: () => void; onOpenImporter: () => void; onOpenVersions?: () => void }
 
 const downloadFile = (name: string, content: string, type: string) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -20,7 +20,7 @@ const downloadFile = (name: string, content: string, type: string) => {
 
 const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
-export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profile' }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, onOpenImporter, onOpenVersions, initialSection = 'profile' }: SettingsPanelProps) {
   const store = useStore();
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const [name, setName] = useState(store.userName);
@@ -183,6 +183,7 @@ export function SettingsPanel({ onClose, onOpenImporter, initialSection = 'profi
             <div className="settings-section__title"><HardDrive size={20} /><div><h3>Seus dados</h3><p>Ficam apenas neste navegador. Faça backup antes de trocar de aparelho.</p></div></div>
             <div className="settings-actions">
               <button className="button button--secondary" onClick={onOpenImporter}><FileUp size={17} /> Importar OFX/CSV/PDF</button>
+              {onOpenVersions && <button className="button button--secondary" onClick={onOpenVersions}><History size={17} /> Versões e pontos ({store.snapshots.length})</button>}
               <button className="button button--secondary" onClick={exportBackup}><Download size={17} /> Baixar backup</button>
               <button className="button button--secondary" onClick={exportCsv}><FileDown size={17} /> Exportar planilha</button>
               <button className="button button--ghost" onClick={() => importRef.current?.click()}><Upload size={17} /> Restaurar backup</button>

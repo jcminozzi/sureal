@@ -230,6 +230,9 @@ export function ImportPanel({ onClose, onImported }: ImportPanelProps) {
   const importSelected = () => {
     const transactions = selectedRows.map((row) => candidateToTransaction(row, fileName, { cardId: destinationCardId, status: importStatus }));
     if (transactions.length === 0) return;
+    if (store.transactions.length > 0) {
+      store.saveSnapshot(`Antes de importar ${fileName || 'extrato'}`, 'auto');
+    }
     store.addTransactions(transactions);
     const latestDate = [...transactions].sort((a, b) => b.date.localeCompare(a.date))[0]?.date;
     if (latestDate) store.setCurrentDate(parseISO(latestDate));

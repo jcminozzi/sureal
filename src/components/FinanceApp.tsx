@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { addMonths, format, isSameMonth, parseISO, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Check, CreditCard, Eye, EyeOff, FileUp, Flag, Gauge, LayoutDashboard, Landmark, ListFilter, LockKeyhole, Minus, Moon, Plus, Search, Settings, Sparkles, Sun, Target, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Check, CreditCard, Eye, EyeOff, FileUp, Flag, Gauge, History, LayoutDashboard, Landmark, ListFilter, LockKeyhole, Menu, Minus, Moon, Plus, Search, Settings, Sparkles, Sun, Target, Trash2, Wallet, X } from 'lucide-react';
 import { CATEGORIES, EXPENSE_CATEGORIES } from '../constants/categories';
 import {
   createTransactionSeries,
@@ -11,6 +11,7 @@ import {
   isTransactionInMonth,
   parseMoneyInput,
 } from '../lib/finance';
+import { CURRENT_APP_VERSION } from '../lib/versions';
 import { useStore } from '../store/useStore';
 import type { Goal, Transaction, TransactionDraft, TransactionType } from '../types';
 import { SettingsPanel, type SettingsSection } from './SettingsPanel';
@@ -19,6 +20,7 @@ import { Dashboard, type NavigateTransactionsOptions } from './Dashboard';
 import { AssistantView } from './AssistantView';
 import { AccountPanel } from './AccountPanel';
 import { TransactionForm } from './TransactionForm';
+import { VersionsPanel } from './VersionsPanel';
 import { WealthView } from './WealthView';
 
 const ImportPanel = lazy(() => import('./ImportPanel').then((module) => ({ default: module.ImportPanel })));
@@ -167,6 +169,8 @@ function GoalCard({ goal, hidden, onUpdate, onDelete }: {
 export function FinanceApp() {
   const store = useStore();
   const [view, setView] = useState<View>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(() => new URLSearchParams(window.location.search).has('account'));
   const [transactionModal, setTransactionModal] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -192,6 +196,15 @@ export function FinanceApp() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [view]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
 
   const monthlyTransactions = useMemo(
     () => store.transactions.filter((transaction) => isTransactionInMonth(transaction, store.currentDate)),
@@ -337,32 +350,95 @@ export function FinanceApp() {
     { id: 'wealth', label: 'Patrimônio', icon: <Landmark size={19} /> },
   ];
 
+  const activeNav = navItems.find((item) => item.id === view) ?? navItems[0];
+  const selectView = (nextView: View) => {
+    setView(nextView);
+    setSidebarOpen(false);
+  };
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
-      <aside className="sidebar">
-        <div className="brand"><BrandEmblem /><span><strong className="brand-wordmark">sur<span className="brand-real">Real</span></strong><small>Inteligência financeira</small></span></div>
+
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
+
+      <aside id="app-sidebar" className={`sidebar ${sidebarOpen ? 'is-open' : ''}`} aria-label="Menu lateral" aria-hidden={!sidebarOpen}>
+        <div className="sidebar__top">
+          <div className="brand"><BrandEmblem /><span><strong className="brand-wordmark">sur<span className="brand-real">Real</span></strong><small>Inteligência financeira</small></span></div>
+          <button className="icon-button sidebar__close" onClick={() => setSidebarOpen(false)} aria-label="Fechar menu lateral"><X size={18} /></button>
+        </div>
         <span className="nav-caption">Seu dinheiro</span>
-        <nav aria-label="Navegação principal">{navItems.map((item) => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'is-active' : ''} onClick={() => setView(item.id)}>{item.icon}<span>{item.label}</span>{view === item.id && <span className="nav-active-dot" />}</button>)}</nav>
-        <span className="nav-caption nav-caption--tools">Organizar</span>
-        <nav aria-label="Ferramentas"><button onClick={() => setSettingsSection('cards')}><CreditCard size={19} /><span>Meus cartões</span><span className="nav-count">{store.cards.length}</span></button><button onClick={() => setImportOpen(true)}><FileUp size={19} /><span>Importar extrato</span></button><button onClick={() => setSettingsSection('data')}><LockKeyhole size={19} /><span>Backup e dados</span></button></nav>
-        <div className="sidebar-bottom"><div className="local-status"><span /> Dados neste dispositivo</div><button className="profile-button" onClick={() => setSettingsSection('profile')}><span className="profile-avatar">{store.userName ? store.userName[0].toUpperCase() : 'sR'}</span><span><strong>{store.userName || 'Seu espaço'}</strong><small>Preferências</small></span><Settings size={17} /></button></div>
+        <nav aria-label="Navegação principal">
+          {navItems.map((item) => (
+            <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'is-active' : ''} onClick={() => selectView(item.id)}>
+              {item.icon}<span>{item.label}</span>{view === item.id && <span className="nav-active-dot" />}
+            </button>
+          ))}
+        </nav>
+        <span className="nav-caption nav-caption--tools">Organizar &amp; Versões</span>
+        <nav aria-label="Ferramentas">
+          <button onClick={() => { setSettingsSection('cards'); setSidebarOpen(false); }}><CreditCard size={19} /><span>Meus cartões</span><span className="nav-count">{store.cards.length}</span></button>
+          <button onClick={() => { setImportOpen(true); setSidebarOpen(false); }}><FileUp size={19} /><span>Importar extrato</span></button>
+          <button onClick={() => { setVersionsOpen(true); setSidebarOpen(false); }}><History size={19} /><span>Versões e pontos</span><span className="nav-count">{store.snapshots.length}</span></button>
+          <button onClick={() => { setSettingsSection('data'); setSidebarOpen(false); }}><LockKeyhole size={19} /><span>Backup e dados</span></button>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="local-status"><span /> v{CURRENT_APP_VERSION} · Dados neste dispositivo</div>
+          <button className="profile-button" onClick={() => { setSettingsSection('profile'); setSidebarOpen(false); }}><span className="profile-avatar">{store.userName ? store.userName[0].toUpperCase() : 'sR'}</span><span><strong>{store.userName || 'Seu espaço'}</strong><small>Preferências</small></span><Settings size={17} /></button>
+        </div>
       </aside>
 
       <div className="app-main">
         <header className="topbar">
-          <div><p>Finanças pessoais <span>/</span> {navItems.find((item) => item.id === view)?.label}</p><h1>{navItems.find((item) => item.id === view)?.label}</h1></div>
+          <div className="topbar__left">
+            <button
+              className={`menu-trigger ${sidebarOpen ? 'is-open' : ''}`}
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-expanded={sidebarOpen}
+              aria-controls="app-sidebar"
+              aria-label={sidebarOpen ? 'Fechar menu lateral' : 'Abrir menu lateral'}
+            >
+              <Menu size={18} />
+              <BrandEmblem />
+              <strong className="topbar-wordmark">sur<span className="brand-real">Real</span></strong>
+            </button>
+
+            <nav className="topbar__nav" aria-label="Navegação rápida">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  aria-current={view === item.id ? 'page' : undefined}
+                  className={view === item.id ? 'is-active' : ''}
+                  onClick={() => setView(item.id)}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </nav>
+          </div>
+
           <div className="topbar__actions">
-            <button className="button button--secondary account-open" aria-label="Minha conta" title="Minha conta" onClick={() => setAccountOpen(true)}><Wallet size={18} /><span>Minha conta</span></button>
-            <button className="icon-button" onClick={() => store.setIsPrivacyMode(!store.isPrivacyMode)} aria-label={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'} title={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'}>{store.isPrivacyMode ? <EyeOff size={20} /> : <Eye size={20} />}</button>
+            <button className="button button--secondary version-trigger" onClick={() => setVersionsOpen(true)} aria-label="Abrir versões e pontos de restauração" title="Versões e pontos de restauração">
+              <History size={16} />
+              <span>v{CURRENT_APP_VERSION.slice(0, 3)}</span>
+              {store.snapshots.length > 0 && <em className="version-trigger__count">{store.snapshots.length}</em>}
+            </button>
+            <button className="button button--secondary account-open" aria-label="Minha conta" title="Minha conta" onClick={() => setAccountOpen(true)}><Wallet size={17} /><span>Conta</span></button>
+            <button className="icon-button" onClick={() => store.setIsPrivacyMode(!store.isPrivacyMode)} aria-label={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'} title={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'}>{store.isPrivacyMode ? <EyeOff size={19} /> : <Eye size={19} />}</button>
             <button className="icon-button theme-toggle" onClick={() => store.setTheme(store.theme === 'light' ? 'dark' : 'light')} aria-label={store.theme === 'light' ? 'Usar tema escuro' : 'Usar tema claro'}>{store.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button>
-            <button className="icon-button settings-mobile" onClick={() => setSettingsSection('profile')} aria-label="Abrir configurações"><Settings size={20} /></button>
-            <button className="button button--primary topbar__add" onClick={() => openNewTransaction()}><Plus size={18} /> Novo lançamento</button>
+            <button className="icon-button settings-mobile" onClick={() => setSettingsSection('profile')} aria-label="Abrir configurações"><Settings size={19} /></button>
+            <button className="button button--primary topbar__add" onClick={() => openNewTransaction()}><Plus size={17} /> Novo</button>
           </div>
         </header>
 
         <main className="content" id="main-content" tabIndex={-1}>
-          <div className="page-toolbar"><p>{view === 'assistant' ? 'Converse, entenda e aja com confirmação.' : view === 'overview' ? 'Seu mês, em perspectiva.' : view === 'transactions' ? 'Encontre e organize suas entradas e saídas.' : 'Organize hoje. Planeje o próximo passo.'}</p>
+          <div className="page-toolbar">
+            <div className="page-heading-group">
+              <span className="eyebrow">Finanças pessoais · {store.userName || 'seu espaço'}</span>
+              <h1 className="page-heading">{activeNav.label}</h1>
+              <p>{view === 'assistant' ? 'Converse, simule cenários e aja com confirmação.' : view === 'overview' ? 'Seu mês, em perspectiva editorial.' : view === 'transactions' ? 'Encontre, filtre e organize cada movimento.' : 'Organize hoje. Planeje o próximo passo.'}</p>
+            </div>
           {view !== 'assistant' && view !== 'goals' && view !== 'wealth' &&
           <section className="month-toolbar" aria-label="Escolher mês">
             <button className="icon-button" onClick={() => store.setCurrentDate((date) => subMonths(date, 1))} aria-label="Mês anterior"><ArrowLeft size={18} /></button>
@@ -447,7 +523,8 @@ export function FinanceApp() {
 
       {transactionModal && <TransactionForm initialType={initialType} initialDate={format(isSameMonth(store.currentDate, new Date()) ? new Date() : store.currentDate, 'yyyy-MM-dd')} onOpenCards={() => setSettingsSection('cards')} cards={store.cards} transaction={editingTransaction} seriesCount={editingSeriesAll.length} pendingSeriesCount={editingSeriesPending.length} onDeleteSeries={editingTransaction ? (mode) => deleteSeries(editingTransaction, mode) : undefined} onClose={() => { setTransactionModal(false); setEditingTransaction(null); }} onCreate={createTransaction} onUpdate={(id, changes) => { store.updateTransaction(id, changes); setNotice({ message: 'Lançamento atualizado.' }); }} />}
       {importOpen && <Suspense fallback={<div className="toast" role="status">Abrindo importação…</div>}><ImportPanel onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setView('transactions'); clearFilters(); }} /></Suspense>}
-      {settingsSection && <SettingsPanel initialSection={settingsSection} onClose={() => setSettingsSection(null)} onOpenImporter={() => { setSettingsSection(null); setImportOpen(true); }} />}
+      {settingsSection && <SettingsPanel initialSection={settingsSection} onClose={() => setSettingsSection(null)} onOpenImporter={() => { setSettingsSection(null); setImportOpen(true); }} onOpenVersions={() => { setSettingsSection(null); setVersionsOpen(true); }} />}
+      {versionsOpen && <VersionsPanel onClose={() => setVersionsOpen(false)} onNotice={(message) => setNotice({ message })} />}
       {accountOpen && <AccountPanel onClose={() => { setAccountOpen(false); const url = new URL(window.location.href); url.searchParams.delete('account'); window.history.replaceState(null, '', url); }} />}
       {notice && <div className="toast" role="status"><span className="toast-icon"><Check size={17} /></span><span>{notice.message}</span>{notice.extraLabel && notice.onExtra && <button className="toast-extra" onClick={notice.onExtra}>{notice.extraLabel}</button>}{notice.undo && <button onClick={() => { notice.undo?.(); setNotice({ message: 'Ação desfeita.' }); }}>Desfazer</button>}<button className="toast-close" aria-label="Fechar aviso" onClick={() => setNotice(null)}><X size={17} /></button></div>}
     </div>
