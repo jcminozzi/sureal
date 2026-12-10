@@ -1,0 +1,149 @@
+@layer theme, base, app, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./index.css" layer(app);
+@import "./interface.css" layer(app);
+@import "./product.css" layer(app);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* surReal × Liquid Glass UI (WebGL2) surgical harmonization */
+[data-glass-host],
+[data-glass-host] button {
+  transition-property: color, opacity, background-color, border-color;
+}
+
+.surreal-menu-glass {
+  height: 40px;
+  padding-inline: 10px 14px;
+  gap: 9px;
+}
+.surreal-menu-glass .brand-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+.surreal-menu-glass .brand-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.surreal-menu-glass.is-open {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 38%, transparent);
+}
+
+.surreal-nav-glass {
+  background: color-mix(in srgb, var(--surface-soft) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+}
+.surreal-nav-glass [role="radio"] {
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+.surreal-nav-glass-highlight {
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgb(10 24 22 / 8%);
+}
+:root[data-theme="dark"] .surreal-nav-glass-highlight {
+  background: color-mix(in srgb, var(--brand) 22%, #112224);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 32%);
+}
+
+.surreal-version-glass {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding-inline: 11px;
+  gap: 6px;
+}
+.surreal-account-glass {
+  padding-inline: 13px;
+  font-size: 0.77rem;
+}
+.surreal-primary-glass {
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 0.78rem;
+  padding-inline: 15px;
+}
+:root[data-theme="dark"] .surreal-primary-glass {
+  background: var(--brand);
+  color: #06211a;
+}
+
+.surreal-iq-cta-glass {
+  background: #59e4b9;
+  color: #06211a;
+  font-weight: 800;
+  margin-top: 22px;
+}
+
+.surreal-month-glass {
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+}
+.surreal-month-picker-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 156px;
+  padding: 0 6px;
+}
+.surreal-month-picker-wrap .month-picker {
+  cursor: pointer;
+}
+.surreal-month-picker-wrap .month-picker span {
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--ink);
+}
+.surreal-month-reset {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin-top: 1px;
+  color: var(--brand);
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.surreal-iq-modes-glass {
+  background: color-mix(in srgb, var(--surface-soft) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+}
+
+.mobile-fab-glass {
+  display: none !important;
+}
+
+@media (max-width: 1120px) {
+  .surreal-nav-glass {
+    display: none !important;
+  }
+}
+
+@media (max-width: 860px) {
+  .mobile-fab-glass {
+    display: inline-flex !important;
+    position: fixed;
+    right: 16px;
+    bottom: 78px;
+    z-index: 40;
+    box-shadow: 0 12px 28px rgb(10 110 89 / 34%);
+  }
+  .app-shell:has(.iq-layout) .mobile-fab-glass {
+    display: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .surreal-account-glass .surreal-account-label {
+    display: none;
+  }
+  .surreal-account-glass {
+    padding-inline: 10px;
+  }
+  .surreal-primary-glass.topbar__add {
+    display: none !important;
+  }
+}

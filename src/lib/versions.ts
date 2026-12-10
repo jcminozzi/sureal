@@ -10,9 +10,19 @@ export interface AppReleaseEntry {
   highlights: string[];
 }
 
-export const CURRENT_APP_VERSION = '5.7.0';
+export const CURRENT_APP_VERSION = '5.8.0';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
+  {
+    version: '5.8.0',
+    tag: 'v5.8.0',
+    title: 'Liquid Glass UI (WebGL2) nos Controles Principais',
+    highlights: [
+      'Lente refrativa deslizante (GlassTabs WebGL2) na navegação superior e nos modos do surReal IQ',
+      'Botões e barra de utilidades em vidro líquido (GlassButton e GlassButtonGroup) com física de mola e fallback automático em CSS',
+      'Leitura de valores, gráficos e tabelas mantida 100% nítida e sem perda de performance',
+    ],
+  },
   {
     version: '5.7.0',
     tag: 'v5.7.0',

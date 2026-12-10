@@ -33,6 +33,7 @@ import {
 } from '../lib/financialAssistant';
 import { useStore } from '../store/useStore';
 import { AssistantMarkdown, VisualInsightCard } from './AssistantRichContent';
+import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 
 type ChatMessage = {
   id: string;
@@ -702,7 +703,16 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
             : 'Ao conversar, um recorte dos seus dados é enviado diretamente à API Gemini (se informar uma chave acima, com store=false) ou ao fallback gratuito Puter. O restante do surReal permanece 100% local.'}
         </span>
       </div>
-      <button className="button button--primary iq-activate" onClick={activate}><Sparkles size={18} /> Ativar o surReal IQ</button>
+      <GlassButton
+        material="tinted"
+        size="lg"
+        className="surreal-iq-cta-glass iq-activate"
+        icon={<Sparkles size={18} />}
+        iconPosition="start"
+        onClick={activate}
+      >
+        Ativar o surReal IQ
+      </GlassButton>
     </section>
   );
 
@@ -723,22 +733,24 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
             </span>
           </div>
           <div className="iq-chat__header-tools">
-            <div className="iq-mode-bar" role="group" aria-label="Modo do copiloto">
-              {MODE_OPTIONS.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  className={mode === option.id ? 'is-active' : ''}
-                  aria-pressed={mode === option.id}
-                  onClick={() => { setMode(option.id); setDynamicSuggestions([]); }}
-                >
-                  {option.icon}
-                  <span>{option.label}</span>
-                </button>
-              ))}
-            </div>
-            <button
-              className="icon-button"
+            <GlassTabs<AssistantMode>
+              aria-label="Modo do copiloto"
+              value={mode}
+              onValueChange={(nextMode) => { setMode(nextMode); setDynamicSuggestions([]); }}
+              size="sm"
+              className="surreal-iq-modes-glass"
+              highlightClassName="surreal-nav-glass-highlight"
+              options={MODE_OPTIONS.map((option) => ({
+                value: option.id,
+                label: option.label,
+                icon: option.icon,
+              }))}
+            />
+            <GlassButton
+              material="clear"
+              size="sm"
+              pull={false}
+              className="!px-2.5"
               onClick={() => {
                 setMessages([{ id: newId(), role: 'assistant', content: 'Conversa renovada! Escolha um modo acima ou peça uma simulação, diagnóstico ou plano.' }]);
                 setPendingActions([]);
@@ -747,8 +759,8 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
               aria-label="Limpar conversa"
               title="Limpar conversa"
             >
-              <RefreshCcw size={17} />
-            </button>
+              <RefreshCcw size={16} />
+            </GlassButton>
           </div>
         </header>
 

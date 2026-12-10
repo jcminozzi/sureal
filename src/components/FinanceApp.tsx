@@ -22,6 +22,13 @@ import { AccountPanel } from './AccountPanel';
 import { TransactionForm } from './TransactionForm';
 import { VersionsPanel } from './VersionsPanel';
 import { WealthView } from './WealthView';
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+  GlassTabs,
+} from '@/components/liquid-glass';
 
 const ImportPanel = lazy(() => import('./ImportPanel').then((module) => ({ default: module.ImportPanel })));
 
@@ -391,44 +398,104 @@ export function FinanceApp() {
       <div className="app-main">
         <header className="topbar">
           <div className="topbar__left">
-            <button
-              className={`menu-trigger ${sidebarOpen ? 'is-open' : ''}`}
+            <GlassButton
+              material="clear"
+              size="sm"
+              pull={false}
+              className={`surreal-menu-glass ${sidebarOpen ? 'is-open' : ''}`}
               onClick={() => setSidebarOpen((open) => !open)}
               aria-expanded={sidebarOpen}
               aria-controls="app-sidebar"
               aria-label={sidebarOpen ? 'Fechar menu lateral' : 'Abrir menu lateral'}
             >
-              <Menu size={18} />
-              <BrandEmblem />
-              <strong className="topbar-wordmark">sur<span className="brand-real">Real</span></strong>
-            </button>
+              <span className="inline-flex items-center gap-2.5">
+                <Menu size={17} />
+                <BrandEmblem />
+                <strong className="topbar-wordmark">sur<span className="brand-real">Real</span></strong>
+              </span>
+            </GlassButton>
 
-            <nav className="topbar__nav" aria-label="Navegação rápida">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  aria-current={view === item.id ? 'page' : undefined}
-                  className={view === item.id ? 'is-active' : ''}
-                  onClick={() => setView(item.id)}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </nav>
+            <GlassTabs<View>
+              aria-label="Navegação rápida"
+              value={view}
+              onValueChange={setView}
+              size="md"
+              className="surreal-nav-glass"
+              highlightClassName="surreal-nav-glass-highlight"
+              options={navItems.map((item) => ({
+                value: item.id,
+                label: item.label,
+                icon: item.icon,
+              }))}
+            />
           </div>
 
           <div className="topbar__actions">
-            <button className="button button--secondary version-trigger" onClick={() => setVersionsOpen(true)} aria-label="Abrir versões e pontos de restauração" title="Versões e pontos de restauração">
-              <History size={16} />
-              <span>v{CURRENT_APP_VERSION.slice(0, 3)}</span>
-              {store.snapshots.length > 0 && <em className="version-trigger__count">{store.snapshots.length}</em>}
-            </button>
-            <button className="button button--secondary account-open" aria-label="Minha conta" title="Minha conta" onClick={() => setAccountOpen(true)}><Wallet size={17} /><span>Conta</span></button>
-            <button className="icon-button" onClick={() => store.setIsPrivacyMode(!store.isPrivacyMode)} aria-label={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'} title={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'}>{store.isPrivacyMode ? <EyeOff size={19} /> : <Eye size={19} />}</button>
-            <button className="icon-button theme-toggle" onClick={() => store.setTheme(store.theme === 'light' ? 'dark' : 'light')} aria-label={store.theme === 'light' ? 'Usar tema escuro' : 'Usar tema claro'}>{store.theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button>
-            <button className="icon-button settings-mobile" onClick={() => setSettingsSection('profile')} aria-label="Abrir configurações"><Settings size={19} /></button>
-            <button className="button button--primary topbar__add" onClick={() => openNewTransaction()}><Plus size={17} /> Novo</button>
+            <GlassButton
+              material="clear"
+              size="sm"
+              className="surreal-version-glass version-trigger"
+              onClick={() => setVersionsOpen(true)}
+              aria-label="Abrir versões e pontos de restauração"
+              title="Versões e pontos de restauração"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <History size={15} />
+                <span>v{CURRENT_APP_VERSION.slice(0, 3)}</span>
+                {store.snapshots.length > 0 && <em className="version-trigger__count">{store.snapshots.length}</em>}
+              </span>
+            </GlassButton>
+
+            <GlassButton
+              material="clear"
+              size="sm"
+              className="surreal-account-glass account-open"
+              aria-label="Minha conta"
+              title="Minha conta"
+              onClick={() => setAccountOpen(true)}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Wallet size={16} />
+                <span className="surreal-account-label">Conta</span>
+              </span>
+            </GlassButton>
+
+            <GlassButtonGroup size="sm" aria-label="Controles de visualização">
+              <GlassButtonGroupItem
+                onClick={() => store.setIsPrivacyMode(!store.isPrivacyMode)}
+                aria-label={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'}
+                title={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'}
+              >
+                {store.isPrivacyMode ? <EyeOff size={17} /> : <Eye size={17} />}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem
+                onClick={() => store.setTheme(store.theme === 'light' ? 'dark' : 'light')}
+                aria-label={store.theme === 'light' ? 'Usar tema escuro' : 'Usar tema claro'}
+                title={store.theme === 'light' ? 'Tema escuro' : 'Tema claro'}
+              >
+                {store.theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator className="settings-mobile" />
+              <GlassButtonGroupItem
+                className="settings-mobile"
+                onClick={() => setSettingsSection('profile')}
+                aria-label="Abrir configurações"
+              >
+                <Settings size={17} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+
+            <GlassButton
+              material="tinted"
+              size="sm"
+              className="surreal-primary-glass topbar__add"
+              icon={<Plus size={16} />}
+              iconPosition="start"
+              onClick={() => openNewTransaction()}
+            >
+              Novo
+            </GlassButton>
           </div>
         </header>
 
@@ -441,9 +508,27 @@ export function FinanceApp() {
             </div>
           {view !== 'assistant' && view !== 'goals' && view !== 'wealth' &&
           <section className="month-toolbar" aria-label="Escolher mês">
-            <button className="icon-button" onClick={() => store.setCurrentDate((date) => subMonths(date, 1))} aria-label="Mês anterior"><ArrowLeft size={18} /></button>
-            <div><label className="month-picker"><span>{currentMonthLabel}</span><input type="month" aria-label="Mês de referência" value={format(store.currentDate, 'yyyy-MM')} onChange={(event) => { if (/^\d{4}-\d{2}$/.test(event.target.value)) store.setCurrentDate(parseISO(`${event.target.value}-01`)); }} /></label>{!isSameMonth(store.currentDate, new Date()) && <button onClick={() => store.setCurrentDate(new Date())}>Voltar para hoje</button>}</div>
-            <button className="icon-button" onClick={() => store.setCurrentDate((date) => addMonths(date, 1))} aria-label="Próximo mês"><ArrowRight size={18} /></button>
+            <GlassButtonGroup size="sm" className="surreal-month-glass" aria-label="Navegar entre meses">
+              <GlassButtonGroupItem onClick={() => store.setCurrentDate((date) => subMonths(date, 1))} aria-label="Mês anterior">
+                <ArrowLeft size={16} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <div className="surreal-month-picker-wrap">
+                <label className="month-picker">
+                  <span>{currentMonthLabel}</span>
+                  <input type="month" aria-label="Mês de referência" value={format(store.currentDate, 'yyyy-MM')} onChange={(event) => { if (/^\d{4}-\d{2}$/.test(event.target.value)) store.setCurrentDate(parseISO(`${event.target.value}-01`)); }} />
+                </label>
+                {!isSameMonth(store.currentDate, new Date()) && (
+                  <button type="button" className="surreal-month-reset" onClick={() => store.setCurrentDate(new Date())}>
+                    Voltar para hoje
+                  </button>
+                )}
+              </div>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem onClick={() => store.setCurrentDate((date) => addMonths(date, 1))} aria-label="Próximo mês">
+                <ArrowRight size={16} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
           </section>}
           </div>
           <div key={view} className="view-transition">
@@ -519,7 +604,17 @@ export function FinanceApp() {
       </div>
 
       <nav className="mobile-nav" aria-label="Navegação no celular">{navItems.map((item) => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={view === item.id ? 'is-active' : ''} onClick={() => setView(item.id)}>{item.icon}<span>{item.id === 'assistant' ? 'IQ' : item.id === 'overview' ? 'Início' : item.id === 'transactions' ? 'Extrato' : item.id === 'budgets' ? 'Limites' : item.label}</span></button>)}</nav>
-      <button className="mobile-fab" onClick={() => openNewTransaction()} aria-label="Novo lançamento"><Plus size={22} /><span>Novo</span></button>
+      <GlassButton
+        material="tinted"
+        size="md"
+        className="surreal-primary-glass mobile-fab-glass"
+        icon={<Plus size={20} />}
+        iconPosition="start"
+        onClick={() => openNewTransaction()}
+        aria-label="Novo lançamento"
+      >
+        Novo
+      </GlassButton>
 
       {transactionModal && <TransactionForm initialType={initialType} initialDate={format(isSameMonth(store.currentDate, new Date()) ? new Date() : store.currentDate, 'yyyy-MM-dd')} onOpenCards={() => setSettingsSection('cards')} cards={store.cards} transaction={editingTransaction} seriesCount={editingSeriesAll.length} pendingSeriesCount={editingSeriesPending.length} onDeleteSeries={editingTransaction ? (mode) => deleteSeries(editingTransaction, mode) : undefined} onClose={() => { setTransactionModal(false); setEditingTransaction(null); }} onCreate={createTransaction} onUpdate={(id, changes) => { store.updateTransaction(id, changes); setNotice({ message: 'Lançamento atualizado.' }); }} />}
       {importOpen && <Suspense fallback={<div className="toast" role="status">Abrindo importação…</div>}><ImportPanel onClose={() => setImportOpen(false)} onImported={() => { setImportOpen(false); setView('transactions'); clearFilters(); }} /></Suspense>}
