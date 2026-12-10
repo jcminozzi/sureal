@@ -37,8 +37,8 @@ body {
 [data-glass-host] input {
   transition-property: color, opacity, background-color, border-color;
 }
-[data-glass-host] button,
-[data-glass-host] input {
+[data-glass-host] button:not([data-glass-host]),
+[data-glass-host] input:not([data-glass-host]) {
   appearance: none;
   -webkit-appearance: none;
   background-color: transparent;
@@ -390,7 +390,8 @@ body {
   height: 40px;
   min-height: 40px;
   border-radius: 999px;
-  padding: 0 14px;
+  padding: 0 32px 0 14px;
+  line-height: 38px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 76%, transparent);
   color: var(--ink);

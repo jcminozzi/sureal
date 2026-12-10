@@ -459,7 +459,7 @@ export function FinanceApp() {
               </span>
             </GlassButton>
 
-            <GlassButtonGroup size="sm" className="surreal-utility-group" aria-label="Controles de conta e visualização">
+            <GlassButtonGroup material="clear" size="sm" className="surreal-utility-group" aria-label="Controles de conta e visualização">
               <GlassButtonGroupItem
                 onClick={() => setAccountOpen(true)}
                 aria-label="Minha conta"
@@ -517,7 +517,7 @@ export function FinanceApp() {
             </div>
           {view !== 'assistant' && view !== 'goals' && view !== 'wealth' &&
           <section className="surreal-month-bar" aria-label="Escolher mês">
-            <GlassButtonGroup size="sm" orientation="horizontal" className="surreal-month-group" aria-label="Navegar entre meses">
+            <GlassButtonGroup material="clear" size="sm" orientation="horizontal" className="surreal-month-group" aria-label="Navegar entre meses">
               <GlassButtonGroupItem onClick={() => store.setCurrentDate((date) => subMonths(date, 1))} aria-label="Mês anterior">
                 <ArrowLeft size={16} />
               </GlassButtonGroupItem>
