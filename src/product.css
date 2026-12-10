@@ -544,6 +544,40 @@
 }
 .iq-capabilities-card strong { color: var(--ink); }
 
+.iq-onboarding-byok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(640px, 100%);
+  margin-top: 20px;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 13px;
+  background: rgb(255 255 255 / 7%);
+  backdrop-filter: blur(8px);
+  color: #8cf1d3;
+}
+.iq-onboarding-byok input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f3fffb;
+  font-size: .75rem;
+}
+.iq-onboarding-byok input::placeholder { color: #9db7b7; }
+
+.iq-engine-body { margin-top: 13px; display: grid; gap: 11px; }
+.iq-engine-body .field > span { font-size: .68rem; }
+.iq-engine-body .field input, .iq-engine-body .field select { height: 38px; font-size: .74rem; }
+.iq-key-form { display: grid; gap: 10px; }
+.iq-key-input { display: flex; gap: 6px; align-items: center; }
+.iq-key-input input { flex: 1; min-width: 0; }
+.iq-key-input .icon-button { width: 36px; height: 38px; }
+.iq-engine-hint { color: var(--muted); font-size: .64rem; line-height: 1.5; }
+
 @media (max-width: 1200px) {
   .distribution-body { flex-direction: column; align-items: stretch; }
   .expense-ring-wrap { align-self: center; }

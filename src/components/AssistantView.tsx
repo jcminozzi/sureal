@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, Bot, Check, CheckCheck, ChevronRight, CircleAlert, Compass, Layers, LockKeyhole, RefreshCcw, ScanSearch, ShieldCheck, Sparkles, UserRound, X } from 'lucide-react';
+import { ArrowUp, Bot, Check, CheckCheck, ChevronRight, CircleAlert, Compass, Cpu, KeyRound, Layers, LockKeyhole, RefreshCcw, ScanSearch, ShieldCheck, Sparkles, Trash2, UserRound, X } from 'lucide-react';
 import { CATEGORIES, EXPENSE_CATEGORIES } from '../constants/categories';
+import {
+  executeAiChat,
+  loadLocalAiConfig,
+  probeServerIqStatus,
+  resolveActiveProvider,
+  saveLocalAiConfig,
+  type AiProviderPreference,
+  type AiToolDeclaration,
+  type GeminiClientModel,
+  type LocalAiConfig,
+  type ServerIqStatus,
+} from '../lib/aiProvider';
 import { getRelatedSeriesTransactions } from '../lib/finance';
 import {
   actionFromToolCall,
@@ -32,353 +44,244 @@ type ChatMessage = {
 const CONSENT_KEY = 'surreal-iq-consent';
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-let puterLoadPromise: Promise<void> | null = null;
-
-function ensurePuter(): Promise<void> {
-  if (window.puter?.ai?.chat) return Promise.resolve();
-  if (puterLoadPromise) return puterLoadPromise;
-
-  puterLoadPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    const timeout = window.setTimeout(() => {
-      script.remove();
-      puterLoadPromise = null;
-      reject(new Error('puter-timeout'));
-    }, 15_000);
-
-    script.src = 'https://js.puter.com/v2/';
-    script.async = true;
-    script.dataset.surrealIq = 'puter';
-    script.onload = () => {
-      window.clearTimeout(timeout);
-      if (window.puter?.ai?.chat) resolve();
-      else {
-        puterLoadPromise = null;
-        reject(new Error('puter-unavailable'));
-      }
-    };
-    script.onerror = () => {
-      window.clearTimeout(timeout);
-      script.remove();
-      puterLoadPromise = null;
-      reject(new Error('puter-network'));
-    };
-    document.head.appendChild(script);
-  });
-
-  return puterLoadPromise;
-}
-
-const tools = [
+const tools: AiToolDeclaration[] = [
   {
-    type: 'function',
-    function: {
-      name: 'present_financial_card',
-      description: 'Render an inline visual simulation, comparison, or financial breakdown card inside the chat (read-only, safe to combine with analysis or actions). Use for "what-if" scenarios, cash vs installments comparisons, 50/30/20 plans, or monthly X-rays.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          kind: { type: 'string', enum: ['comparison', 'breakdown', 'roadmap'] },
-          title: { type: 'string' },
-          subtitle: { type: 'string' },
-          metrics: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                label: { type: 'string' },
-                value: { type: 'string' },
-                tone: { type: 'string', enum: ['positive', 'attention', 'neutral'] },
-              },
-              required: ['label', 'value'],
-            },
-          },
-          bars: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                label: { type: 'string' },
-                amount: { type: 'number' },
-                displayValue: { type: 'string' },
-              },
-              required: ['label', 'amount'],
-            },
-          },
-          takeaway: { type: 'string' },
-        },
-        required: ['kind', 'title'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'add_transaction',
-      description: 'Prepare a new income or expense transaction (cash, credit card, installments up to 48x with or without monthly interest, or recurring monthly up to 24 months).',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          amount: { type: 'number', description: 'Total principal amount in BRL' },
-          type: { type: 'string', enum: ['income', 'expense'] },
-          status: { type: 'string', enum: ['paid', 'pending'] },
-          description: { type: 'string' },
-          categoryLabel: { type: 'string', enum: CATEGORIES.map((item) => item.label) },
-          date: { type: 'string', description: 'Date formatted as YYYY-MM-DD' },
-          cardName: { type: 'string', description: 'Optional registered card name or id for card expenses' },
-          installments: { type: 'number', description: 'Optional installment count (1 to 48) for expenses' },
-          interestRateMonthly: { type: 'number', description: 'Optional monthly interest rate % for installments' },
-          recurringMonths: { type: 'number', description: 'Optional number of months to repeat (1 to 24) for fixed bills/income' },
-        },
-        required: ['amount', 'type', 'status', 'description', 'categoryLabel', 'date'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'update_transaction',
-      description: 'Prepare editing fields (amount, description, categoryLabel, date, status) of an existing transaction using its exact id.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          transactionId: { type: 'string' },
-          amount: { type: 'number' },
-          description: { type: 'string' },
-          categoryLabel: { type: 'string', enum: CATEGORIES.map((item) => item.label) },
-          date: { type: 'string', description: 'YYYY-MM-DD' },
-          status: { type: 'string', enum: ['paid', 'pending'] },
-        },
-        required: ['transactionId'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'delete_transaction',
-      description: 'Prepare deleting an existing transaction (or its pending installment/recurring series) using its exact id.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          transactionId: { type: 'string' },
-          deletePendingSeries: { type: 'boolean' },
-        },
-        required: ['transactionId'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'mark_transaction',
-      description: 'Prepare changing an existing transaction between paid and pending using its exact id.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          transactionId: { type: 'string' },
-          status: { type: 'string', enum: ['paid', 'pending'] },
-        },
-        required: ['transactionId', 'status'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'pay_card_invoice',
-      description: 'Prepare marking all pending items of a registered card invoice in the selected month as paid.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          cardName: { type: 'string', description: 'Registered card name or id' },
-        },
-        required: ['cardName'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'set_budget',
-      description: 'Prepare a monthly spending limit for a single expense category.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          categoryLabel: { type: 'string', enum: EXPENSE_CATEGORIES.map((item) => item.label) },
-          amount: { type: 'number' },
-        },
-        required: ['categoryLabel', 'amount'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'set_budget_plan',
-      description: 'Prepare a complete monthly budget plan across multiple expense categories at once.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
+    name: 'present_financial_card',
+    description: 'Render an inline visual simulation, comparison, or financial breakdown card inside the chat (read-only, safe to combine with analysis or actions). Use for "what-if" scenarios, cash vs installments comparisons, 50/30/20 plans, or monthly X-rays.',
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['comparison', 'breakdown', 'roadmap'] },
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        metrics: {
+          type: 'array',
           items: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                categoryLabel: { type: 'string', enum: EXPENSE_CATEGORIES.map((item) => item.label) },
-                amount: { type: 'number' },
-              },
-              required: ['categoryLabel', 'amount'],
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              value: { type: 'string' },
+              tone: { type: 'string', enum: ['positive', 'attention', 'neutral'] },
             },
+            required: ['label', 'value'],
           },
         },
-        required: ['items'],
-      },
-    },
-  },
-  {
-    type: 'function',
-    function: {
-      name: 'create_goal',
-      description: 'Prepare creating a new savings goal.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          name: { type: 'string' },
-          target: { type: 'number' },
-          initialCurrent: { type: 'number' },
+        bars: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              amount: { type: 'number' },
+              displayValue: { type: 'string' },
+            },
+            required: ['label', 'amount'],
+          },
         },
-        required: ['name', 'target'],
+        takeaway: { type: 'string' },
       },
+      required: ['kind', 'title'],
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'add_goal_progress',
-      description: 'Prepare adding a positive deposit amount to an existing goal by exact goalId.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: { goalId: { type: 'string' }, amount: { type: 'number' } },
-        required: ['goalId', 'amount'],
+    name: 'add_transaction',
+    description: 'Prepare a new income or expense transaction (cash, credit card, installments up to 48x with or without monthly interest, or recurring monthly up to 24 months).',
+    parameters: {
+      type: 'object',
+      properties: {
+        amount: { type: 'number', description: 'Total principal amount in BRL' },
+        type: { type: 'string', enum: ['income', 'expense'] },
+        status: { type: 'string', enum: ['paid', 'pending'] },
+        description: { type: 'string' },
+        categoryLabel: { type: 'string', enum: CATEGORIES.map((item) => item.label) },
+        date: { type: 'string', description: 'Date formatted as YYYY-MM-DD' },
+        cardName: { type: 'string', description: 'Optional registered card name or id for card expenses' },
+        installments: { type: 'number', description: 'Optional installment count (1 to 48) for expenses' },
+        interestRateMonthly: { type: 'number', description: 'Optional monthly interest rate % for installments' },
+        recurringMonths: { type: 'number', description: 'Optional number of months to repeat (1 to 24) for fixed bills/income' },
       },
+      required: ['amount', 'type', 'status', 'description', 'categoryLabel', 'date'],
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'update_goal',
-      description: 'Prepare depositing (+), withdrawing (-), or updating newTarget of an existing goal by goalId or goalName.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          goalId: { type: 'string' },
-          goalName: { type: 'string' },
-          deltaAmount: { type: 'number', description: 'Positive to add, negative to withdraw' },
-          newTarget: { type: 'number' },
+    name: 'update_transaction',
+    description: 'Prepare editing fields (amount, description, categoryLabel, date, status) of an existing transaction using its exact id.',
+    parameters: {
+      type: 'object',
+      properties: {
+        transactionId: { type: 'string' },
+        amount: { type: 'number' },
+        description: { type: 'string' },
+        categoryLabel: { type: 'string', enum: CATEGORIES.map((item) => item.label) },
+        date: { type: 'string', description: 'YYYY-MM-DD' },
+        status: { type: 'string', enum: ['paid', 'pending'] },
+      },
+      required: ['transactionId'],
+    },
+  },
+  {
+    name: 'delete_transaction',
+    description: 'Prepare deleting an existing transaction (or its pending installment/recurring series) using its exact id.',
+    parameters: {
+      type: 'object',
+      properties: {
+        transactionId: { type: 'string' },
+        deletePendingSeries: { type: 'boolean' },
+      },
+      required: ['transactionId'],
+    },
+  },
+  {
+    name: 'mark_transaction',
+    description: 'Prepare changing an existing transaction between paid and pending using its exact id.',
+    parameters: {
+      type: 'object',
+      properties: {
+        transactionId: { type: 'string' },
+        status: { type: 'string', enum: ['paid', 'pending'] },
+      },
+      required: ['transactionId', 'status'],
+    },
+  },
+  {
+    name: 'pay_card_invoice',
+    description: 'Prepare marking all pending items of a registered card invoice in the selected month as paid.',
+    parameters: {
+      type: 'object',
+      properties: {
+        cardName: { type: 'string', description: 'Registered card name or id' },
+      },
+      required: ['cardName'],
+    },
+  },
+  {
+    name: 'set_budget',
+    description: 'Prepare a monthly spending limit for a single expense category.',
+    parameters: {
+      type: 'object',
+      properties: {
+        categoryLabel: { type: 'string', enum: EXPENSE_CATEGORIES.map((item) => item.label) },
+        amount: { type: 'number' },
+      },
+      required: ['categoryLabel', 'amount'],
+    },
+  },
+  {
+    name: 'set_budget_plan',
+    description: 'Prepare a complete monthly budget plan across multiple expense categories at once.',
+    parameters: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              categoryLabel: { type: 'string', enum: EXPENSE_CATEGORIES.map((item) => item.label) },
+              amount: { type: 'number' },
+            },
+            required: ['categoryLabel', 'amount'],
+          },
         },
       },
+      required: ['items'],
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'add_investment',
-      description: 'Prepare adding a manual investment asset to Patrimônio.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          name: { type: 'string' },
-          investmentType: { type: 'string', enum: ['fixed-income', 'treasury', 'fund', 'stock', 'etf', 'fii', 'crypto', 'savings', 'other'] },
-          institution: { type: 'string' },
-          investedAmount: { type: 'number' },
-          currentValue: { type: 'number' },
-        },
-        required: ['name', 'investedAmount'],
+    name: 'create_goal',
+    description: 'Prepare creating a new savings goal.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        target: { type: 'number' },
+        initialCurrent: { type: 'number' },
+      },
+      required: ['name', 'target'],
+    },
+  },
+  {
+    name: 'add_goal_progress',
+    description: 'Prepare adding a positive deposit amount to an existing goal by exact goalId.',
+    parameters: {
+      type: 'object',
+      properties: { goalId: { type: 'string' }, amount: { type: 'number' } },
+      required: ['goalId', 'amount'],
+    },
+  },
+  {
+    name: 'update_goal',
+    description: 'Prepare depositing (+), withdrawing (-), or updating newTarget of an existing goal by goalId or goalName.',
+    parameters: {
+      type: 'object',
+      properties: {
+        goalId: { type: 'string' },
+        goalName: { type: 'string' },
+        deltaAmount: { type: 'number', description: 'Positive to add, negative to withdraw' },
+        newTarget: { type: 'number' },
       },
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'update_investment',
-      description: 'Prepare updating the current market/balance value of an existing investment by investmentId or name.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          investmentId: { type: 'string' },
-          name: { type: 'string' },
-          currentValue: { type: 'number' },
-        },
-        required: ['currentValue'],
+    name: 'add_investment',
+    description: 'Prepare adding a manual investment asset to Patrimônio.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        investmentType: { type: 'string', enum: ['fixed-income', 'treasury', 'fund', 'stock', 'etf', 'fii', 'crypto', 'savings', 'other'] },
+        institution: { type: 'string' },
+        investedAmount: { type: 'number' },
+        currentValue: { type: 'number' },
       },
+      required: ['name', 'investedAmount'],
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'create_loan',
-      description: 'Prepare creating a loan or financing installment schedule in Patrimônio.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          name: { type: 'string' },
-          lender: { type: 'string' },
-          loanType: { type: 'string', enum: ['personal', 'financing', 'credit-line', 'invoice-installment', 'consortium', 'other'] },
-          principal: { type: 'number' },
-          monthlyRate: { type: 'number', description: 'Monthly interest rate %' },
-          installments: { type: 'number' },
-          firstPaymentDate: { type: 'string', description: 'YYYY-MM-DD' },
-          includeProceeds: { type: 'boolean' },
-        },
-        required: ['name', 'lender', 'principal', 'installments', 'firstPaymentDate'],
+    name: 'update_investment',
+    description: 'Prepare updating the current market/balance value of an existing investment by investmentId or name.',
+    parameters: {
+      type: 'object',
+      properties: {
+        investmentId: { type: 'string' },
+        name: { type: 'string' },
+        currentValue: { type: 'number' },
       },
+      required: ['currentValue'],
     },
   },
   {
-    type: 'function',
-    function: {
-      name: 'add_import_rule',
-      description: 'Prepare creating an automatic statement categorization rule whenever a description contains keyword.',
-      parameters: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          keyword: { type: 'string' },
-          categoryLabel: { type: 'string', enum: CATEGORIES.map((item) => item.label) },
-          transactionType: { type: 'string', enum: ['income', 'expense'] },
-        },
-        required: ['keyword', 'categoryLabel', 'transactionType'],
+    name: 'create_loan',
+    description: 'Prepare creating a loan or financing installment schedule in Patrimônio.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        lender: { type: 'string' },
+        loanType: { type: 'string', enum: ['personal', 'financing', 'credit-line', 'invoice-installment', 'consortium', 'other'] },
+        principal: { type: 'number' },
+        monthlyRate: { type: 'number', description: 'Monthly interest rate %' },
+        installments: { type: 'number' },
+        firstPaymentDate: { type: 'string', description: 'YYYY-MM-DD' },
+        includeProceeds: { type: 'boolean' },
       },
+      required: ['name', 'lender', 'principal', 'installments', 'firstPaymentDate'],
+    },
+  },
+  {
+    name: 'add_import_rule',
+    description: 'Prepare creating an automatic statement categorization rule whenever a description contains keyword.',
+    parameters: {
+      type: 'object',
+      properties: {
+        keyword: { type: 'string' },
+        categoryLabel: { type: 'string', enum: CATEGORIES.map((item) => item.label) },
+        transactionType: { type: 'string', enum: ['income', 'expense'] },
+      },
+      required: ['keyword', 'categoryLabel', 'transactionType'],
     },
   },
 ];
-
-function extractText(response: PuterChatResponse): string {
-  if (typeof response.text === 'string') return response.text.trim();
-  const content = response.message?.content;
-  if (typeof content === 'string') return content.trim();
-  if (Array.isArray(content)) return content.map((part) => part.text ?? '').join('\n').trim();
-  const fallback = String(response);
-  return fallback === '[object Object]' ? '' : fallback.trim();
-}
 
 function ActionCard({ action, onApprove, onDismiss }: { action: AssistantAction; onApprove: () => void; onDismiss: () => void }) {
   return (
@@ -406,6 +309,9 @@ const MODE_OPTIONS: Array<{ id: AssistantMode; label: string; hint: string; icon
 export function AssistantView({ onNotice }: { onNotice: (message: string, undo?: () => void) => void }) {
   const store = useStore();
   const [enabled, setEnabled] = useState(() => window.localStorage.getItem(CONSENT_KEY) === 'accepted');
+  const [serverStatus, setServerStatus] = useState<ServerIqStatus | null>(null);
+  const [localConfig, setLocalConfig] = useState<LocalAiConfig>(() => loadLocalAiConfig());
+  const [keyDraft, setKeyDraft] = useState(() => loadLocalAiConfig().geminiKey);
   const [mode, setMode] = useState<AssistantMode>('copilot');
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -421,6 +327,25 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
   ]);
   const formRef = useRef<HTMLFormElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void probeServerIqStatus().then((status) => {
+      if (!cancelled) setServerStatus(status);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const activeProvider = useMemo(
+    () => resolveActiveProvider(serverStatus, localConfig),
+    [serverStatus, localConfig],
+  );
+
+  const providerBadgeLabel = activeProvider === 'server'
+    ? 'Gemini Cloud · surReal'
+    : activeProvider === 'byok-gemini'
+      ? `Gemini Direto · ${localConfig.geminiModel === 'gemini-3.5-flash-lite' ? 'Flash-Lite' : '4 Hydrogen'}`
+      : 'Puter · Fallback gratuito';
 
   const assistantInput: FinancialAssistantInput = useMemo(() => ({
     transactions: store.transactions,
@@ -444,8 +369,34 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
   }, [messages, pendingActions, loading]);
 
   const activate = () => {
+    if (keyDraft.trim() && keyDraft.trim() !== localConfig.geminiKey) {
+      const updated = saveLocalAiConfig({ geminiKey: keyDraft.trim(), preference: 'byok-gemini' });
+      setLocalConfig(updated);
+    }
     window.localStorage.setItem(CONSENT_KEY, 'accepted');
     setEnabled(true);
+  };
+
+  const updateProviderPreference = (preference: AiProviderPreference) => {
+    const updated = saveLocalAiConfig({ preference });
+    setLocalConfig(updated);
+    setError('');
+  };
+
+  const saveGeminiKey = (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = keyDraft.trim();
+    const updated = saveLocalAiConfig({
+      geminiKey: trimmed,
+      preference: trimmed ? 'byok-gemini' : 'auto',
+    });
+    setLocalConfig(updated);
+    onNotice(trimmed ? 'Chave Gemini salva apenas neste navegador.' : 'Chave Gemini local removida.');
+  };
+
+  const changeGeminiModel = (geminiModel: GeminiClientModel) => {
+    const updated = saveLocalAiConfig({ geminiModel });
+    setLocalConfig(updated);
   };
 
   const send = async (event?: FormEvent, suggestedQuestion?: string) => {
@@ -467,57 +418,55 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
 
     setLoading(true);
     try {
-      await ensurePuter();
-      const puter = window.puter;
-      if (!puter) throw new Error('puter-unavailable');
       const snapshot = buildFinancialSnapshot(assistantInput);
       const system = buildAssistantSystemPrompt(snapshot, mode);
+      const turnMessages = nextMessages.slice(-10).map((message) => ({ role: message.role, content: message.content }));
 
-      const response = await puter.ai.chat([
-        { role: 'system', content: system },
-        ...nextMessages.slice(-10).map((message) => ({ role: message.role, content: message.content })),
-      ], {
+      const aiResult = await executeAiChat({
+        provider: activeProvider,
+        system,
+        messages: turnMessages,
         tools,
         temperature: mode === 'planner' ? 0.55 : 0.4,
-        max_tokens: 1600,
-        normalize: true,
+        maxTokens: 1600,
+        localConfig,
       });
 
-      const calls = response.message?.tool_calls ?? [];
       const actions: AssistantAction[] = [];
       const visualCards: AssistantVisualCard[] = [];
 
-      for (const call of calls) {
-        try {
-          const parsedArgs: unknown = JSON.parse(call.function.arguments);
-          const visual = visualFromToolCall(call.function.name, parsedArgs);
-          if (visual) {
-            visualCards.push(visual);
-            continue;
-          }
-          const action = actionFromToolCall(call.function.name, parsedArgs, assistantInput);
-          if (action) actions.push(action);
-        } catch {
-          // Ignore malformed tool JSON arguments safely
+      for (const call of aiResult.toolCalls) {
+        const visual = visualFromToolCall(call.name, call.arguments);
+        if (visual) {
+          visualCards.push(visual);
+          continue;
         }
+        const action = actionFromToolCall(call.name, call.arguments, assistantInput);
+        if (action) actions.push(action);
       }
 
-      let rawAnswer = extractText(response);
+      let rawAnswer = aiResult.text;
 
       // If the LLM emitted tool calls without prose explanation, synthesize a concise generative rationale!
       if (!rawAnswer && (actions.length > 0 || visualCards.length > 0)) {
         if (actions.length > 0) {
           try {
             const actionBrief = actions.map((act) => `${act.title}: ${act.description}`).join('; ');
-            const followUp = await puter.ai.chat([
-              { role: 'system', content: system },
-              { role: 'user', content: question },
-              {
-                role: 'user',
-                content: `Você acabou de preparar estas ações para confirmação na tela: [${actionBrief}]. Explique em um parágrafo curto e generativo o raciocínio por trás desses números e lembre que basta confirmar abaixo para aplicar. Inclua também o bloco [SUGESTOES]...[/SUGESTOES].`,
-              },
-            ], { temperature: 0.45, max_tokens: 450, normalize: true });
-            rawAnswer = extractText(followUp);
+            const followUp = await executeAiChat({
+              provider: activeProvider,
+              system,
+              messages: [
+                { role: 'user', content: question },
+                {
+                  role: 'user',
+                  content: `Você acabou de preparar estas ações para confirmação na tela: [${actionBrief}]. Explique em um parágrafo curto e generativo o raciocínio por trás desses números e lembre que basta confirmar abaixo para aplicar. Inclua também o bloco [SUGESTOES]...[/SUGESTOES].`,
+                },
+              ],
+              temperature: 0.45,
+              maxTokens: 450,
+              localConfig,
+            });
+            rawAnswer = followUp.text;
           } catch {
             rawAnswer = '';
           }
@@ -548,7 +497,11 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
       ]);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : '';
-      setError(message.includes('auth') ? 'Entre na conta solicitada pela IA para continuar.' : 'A IA não respondeu agora. Tente novamente em alguns instantes.');
+      setError(
+        message.includes('auth')
+          ? 'Entre na conta solicitada pelo provedor de IA para continuar ou configure uma chave Gemini local.'
+          : message || 'A IA não respondeu agora. Tente novamente em alguns instantes.',
+      );
     } finally {
       setLoading(false);
     }
@@ -721,15 +674,34 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
   if (!enabled) return (
     <section className="iq-onboarding">
       <div className="iq-orb"><Sparkles size={34} /></div>
-      <span className="eyebrow">surReal IQ · Generativo & Seguro</span>
+      <span className="eyebrow">surReal IQ · Motor Híbrido</span>
       <h2>Seu dinheiro começa a conversar.</h2>
       <p>Simule cenários visuais, monte planos completos de orçamento e metas, organize faturas, investimentos e dívidas em linguagem natural — sempre travado ao que o surReal faz e com sua confirmação.</p>
       <div className="iq-onboarding__grid">
-        <article><Bot size={20} /><strong>Mais generativo</strong><span>Cria planos 50/30/20, simulações à vista vs parcelado, raio-X de 6 meses e pacotes completos de ações.</span></article>
+        <article><Bot size={20} /><strong>Gemini 4 & Híbrido</strong><span>Usa o servidor Gemini do surReal (`store: false`, sem popup), sua chave Gemini local ou fallback gratuito.</span></article>
         <article><ShieldCheck size={20} /><strong>Travado ao seu controle</strong><span>Só opera recursos reais do surReal, valida cada dado localmente e permite desfazer alterações.</span></article>
-        <article><LockKeyhole size={20} /><strong>Envio sob demanda</strong><span>Seus dados só são enviados ao provedor de IA quando você envia uma mensagem.</span></article>
+        <article><LockKeyhole size={20} /><strong>Envio sob demanda</strong><span>Seus dados só são enviados ao motor escolhido quando você faz uma pergunta.</span></article>
       </div>
-      <div className="iq-consent-note"><CircleAlert size={18} /><span>Ao ativar e conversar, um recorte dos seus dados financeiros será processado pela Puter e pelo modelo de IA escolhido por ela. O restante do surReal continua funcionando localmente.</span></div>
+      {!serverStatus?.available && (
+        <div className="iq-onboarding-byok">
+          <KeyRound size={16} />
+          <input
+            type="password"
+            value={keyDraft}
+            onChange={(event) => setKeyDraft(event.target.value)}
+            placeholder="Opcional: cole sua chave gratuita do Google AI Studio (Gemini) para evitar login externo"
+            aria-label="Chave opcional da API Gemini"
+          />
+        </div>
+      )}
+      <div className="iq-consent-note">
+        <CircleAlert size={18} />
+        <span>
+          {serverStatus?.available
+            ? 'Ao conversar, um recorte dos seus dados financeiros é processado via Gemini API (com retenção desativada: store=false). O restante do surReal permanece 100% local.'
+            : 'Ao conversar, um recorte dos seus dados é enviado diretamente à API Gemini (se informar uma chave acima, com store=false) ou ao fallback gratuito Puter. O restante do surReal permanece 100% local.'}
+        </span>
+      </div>
       <button className="button button--primary iq-activate" onClick={activate}><Sparkles size={18} /> Ativar o surReal IQ</button>
     </section>
   );
@@ -743,7 +715,10 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
           <div>
             <span className="iq-avatar"><Sparkles size={19} /></span>
             <span>
-              <strong>surReal IQ <em className="iq-scope-pill"><ShieldCheck size={12} /> Escopo protegido</em></strong>
+              <strong>
+                surReal IQ
+                <em className="iq-scope-pill"><ShieldCheck size={12} /> {providerBadgeLabel}</em>
+              </strong>
               <small>{activeModeMeta.hint}</small>
             </span>
           </div>
@@ -866,6 +841,71 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
             <div><strong>{insight.title}</strong><p>{insight.detail}</p></div>
           </article>
         ))}
+
+        <details className="iq-capabilities-card iq-engine-card">
+          <summary><Cpu size={16} /> Motor de IA ({activeProvider === 'server' ? 'Servidor Gemini' : activeProvider === 'byok-gemini' ? 'Chave Gemini local' : 'Puter fallback'})</summary>
+          <div className="iq-engine-body">
+            <label className="field">
+              <span>Provedor preferido</span>
+              <select
+                value={localConfig.preference}
+                onChange={(event) => updateProviderPreference(event.target.value as AiProviderPreference)}
+              >
+                <option value="auto">Automático (Servidor → Chave local → Puter)</option>
+                {serverStatus?.available && <option value="server">Servidor surReal (Gemini Cloud)</option>}
+                <option value="byok-gemini" disabled={!localConfig.geminiKey}>Gemini Direto (Chave própria)</option>
+                <option value="puter">Puter.js (Fallback gratuito)</option>
+              </select>
+            </label>
+
+            <form className="iq-key-form" onSubmit={saveGeminiKey}>
+              <label className="field">
+                <span>Chave Gemini local (Google AI Studio · opcional)</span>
+                <div className="iq-key-input">
+                  <input
+                    type="password"
+                    value={keyDraft}
+                    onChange={(event) => setKeyDraft(event.target.value)}
+                    placeholder="AIza... (salva apenas neste dispositivo)"
+                    autoComplete="off"
+                  />
+                  {localConfig.geminiKey && (
+                    <button
+                      type="button"
+                      className="icon-button icon-button--danger"
+                      aria-label="Remover chave Gemini local"
+                      title="Remover chave local"
+                      onClick={() => {
+                        setKeyDraft('');
+                        const updated = saveLocalAiConfig({ geminiKey: '', preference: 'auto' });
+                        setLocalConfig(updated);
+                        onNotice('Chave Gemini local removida.');
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              </label>
+              <label className="field">
+                <span>Modelo Gemini direto</span>
+                <select
+                  value={localConfig.geminiModel}
+                  onChange={(event) => changeGeminiModel(event.target.value as GeminiClientModel)}
+                >
+                  <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Equilibrado e preciso)</option>
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Ultra-rápido)</option>
+                </select>
+              </label>
+              <button type="submit" className="button button--secondary button--small">
+                <KeyRound size={14} /> {localConfig.geminiKey ? 'Atualizar chave local' : 'Usar chave Gemini'}
+              </button>
+            </form>
+            <small className="iq-engine-hint">
+              No modo Gemini (servidor ou chave local), o surReal envia `store: false` para não reter a conversa e não carrega scripts externos da Puter.
+            </small>
+          </div>
+        </details>
 
         <details className="iq-capabilities-card">
           <summary><ShieldCheck size={16} /> O que o surReal IQ faz (e suas travas)</summary>

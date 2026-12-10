@@ -14,9 +14,12 @@ O **surReal IQ** adiciona um copiloto financeiro opcional. Ele analisa o recorte
 - Cobertura validada de todas as ações reais do app: lançamentos à vista, parcelamentos em cartão (até 48×), recorrências mensais, edição/exclusão, pagamento de faturas, planos completos de orçamento em lote, metas, carteira manual de investimentos, cronogramas de dívidas e regras de importação
 - Travas rígidas de escopo (foco exclusivo em finanças pessoais e funções reais do surReal), confirmação individual ou em lote e botão de desfazer após aplicar
 - Sugestões dinâmicas de próximos passos adaptadas aos dados e à conversa, além de alertas locais que respeitam o modo privacidade
-- Consentimento explícito, opção de desligar a integração e funcionamento via Puter.js sem chave de API do desenvolvedor
+- **Motor de IA híbrido (3 camadas):**
+  1. **Servidor surReal (`/.netlify/functions/iq`):** usa a **Gemini Interactions API (`v1`)** (`gemini-4-hydrogen`, `store: false`, sem popup externo e com controle de cotas no servidor) quando `GEMINI_API_KEY` está configurada no Netlify
+  2. **Chave Gemini própria (BYOK local):** o usuário pode colar uma chave gratuita do Google AI Studio salva apenas no próprio navegador (`store: false`, conexão direta sem carregar scripts de terceiros)
+  3. **Fallback gratuito via Puter.js:** disponível automaticamente quando não há servidor nem chave local configurados
 
-Ao usar o chat, um recorte dos dados financeiros necessários para a pergunta é enviado à Puter e ao provedor do modelo. O restante do aplicativo continua local e pode ser usado sem ativar a IA. Cada usuário utiliza a própria franquia da Puter; quando ela termina, a própria plataforma informa as opções disponíveis.
+Ao usar o chat, apenas o recorte necessário para a pergunta é enviado ao motor ativo (no modo Gemini, com `store: false` e sem carregar o script da Puter). O restante do aplicativo continua 100% local e pode ser usado sem ativar a IA.
 
 ## Interface e navegação
 
@@ -66,7 +69,7 @@ Os dados financeiros são armazenados localmente no IndexedDB, com fallback para
 
 O painel inclui comparação interativa de seis meses, distribuição de gastos e primeiros passos guiados. A área **Minha conta** suporta integração opcional com Supabase e Stripe por Netlify Functions. Sem configuração, o aplicativo continua local e não oferece checkout.
 
-Leia [o guia de integração](docs/INTEGRATION.md) para configurar os serviços, executar a migração e testar a cobrança antes de habilitá-la. O backup na nuvem desta versão é manual; IA pela Puter não está incluída no plano.
+Leia [o guia de integração](docs/INTEGRATION.md) para configurar Supabase, Stripe e o motor opcional do surReal IQ via Gemini no servidor (`/.netlify/functions/iq`).
 
 Requisitos: Node.js 20 ou mais recente.
 

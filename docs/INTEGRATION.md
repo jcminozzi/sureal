@@ -2,7 +2,7 @@
 
 ## Estado desta entrega
 
-O aplicativo continua funcionando sem serviços externos: lançamentos, gráficos, importação, orçamento, metas e backup local. O painel é a entrada principal. O chat Puter existente continua opcional e separado da assinatura.
+O aplicativo continua funcionando sem serviços externos: lançamentos, gráficos, importação, orçamento, metas e backup local. O painel é a entrada principal. O **surReal IQ** agora conta com arquitetura híbrida: pode rodar pela Netlify Function `/.netlify/functions/iq` (com **Gemini Interactions API v1** e `store: false`), por chave Gemini local do próprio usuário no navegador (BYOK) ou pelo fallback gratuito via Puter.js.
 
 Há código para autenticação por link de e-mail, backup manual na nuvem, checkout recorrente e portal de cobrança. Essas integrações ficam indisponíveis até a configuração abaixo. Não foram feitos deploys, pagamentos nem criação de contas externas nesta entrega.
 
@@ -16,6 +16,7 @@ Há código para autenticação por link de e-mail, backup manual na nuvem, chec
 4. Configure as variáveis de `.env.example` no Netlify, com escopo de Functions. Em **Supabase → Project Settings → API Keys**, use a chave `Publishable` em `SUPABASE_PUBLISHABLE_KEY` e a chave `Secret` em `SUPABASE_SECRET_KEY`. A Function também aceita temporariamente as chaves legadas `anon` e `service_role` com seus nomes antigos, mas não configure os dois formatos ao mesmo tempo. Nunca use `VITE_` para segredos. `APP_URL` deve ser a origem HTTPS exata usada pelos clientes. O cookie Secure exige HTTPS. Não use a origem de produção para validar um deploy de preview.
 5. Mantenha `BILLING_ENABLED=false` até terminar os testes. A conta Stripe e o portal de cobrança são diferentes da conta Puter.
 6. Após validação e revisão da oferta, ative a cobrança. O endpoint `/.netlify/functions/account` consulta a assinatura no Stripe antes de permitir gravar backups; a página de retorno do checkout nunca libera o plano sozinha.
+7. **(Opcional — surReal IQ no servidor sem Puter):** Configure `GEMINI_API_KEY` nas variáveis de Functions do Netlify (padrão `GEMINI_MODEL=gemini-4-hydrogen`). O endpoint `/.netlify/functions/iq` envia `store: false` para não armazenar conversas no provedor, valida a origem `APP_URL` e aplica limites horários (`IQ_HOURLY_LIMIT` por usuário/IP e `IQ_GLOBAL_HOURLY_LIMIT` global). Você pode liberar para demonstração pública (`IQ_REQUIRE_AUTH=false`), exigir login (`IQ_REQUIRE_AUTH=true`) ou restringir a assinantes do plano Pro (`IQ_REQUIRE_PRO=true`).
 
 Não há webhook nesta versão: a consulta de assinatura é feita diretamente à Stripe no acesso à conta e na gravação na nuvem. Isso evita estado de pagamento controlado pelo navegador, mas adiciona latência e dependência de disponibilidade. Para escala, implementar eventos autenticados, processamento idempotente e reconciliação periódica antes de substituir essa consulta.
 
