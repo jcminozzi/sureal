@@ -7,6 +7,7 @@ import { APP_RELEASES, CURRENT_APP_VERSION } from '../lib/versions';
 import { useStore } from '../store/useStore';
 import type { DataSnapshot } from '../types';
 import { Modal } from './Modal';
+import { GlassButton, GlassInput, GlassTabs } from '@/components/liquid-glass';
 
 function downloadSnapshotJson(snapshot: DataSnapshot) {
   const safeSlug = snapshot.label
@@ -68,14 +69,20 @@ export function VersionsPanel({ onClose, onNotice }: { onClose: () => void; onNo
         <button className="icon-button" onClick={onClose} aria-label="Fechar versões"><X size={20} /></button>
       </header>
 
-      <nav className="settings-tabs" aria-label="Abas de versões">
-        <button className={tab === 'snapshots' ? 'is-active' : ''} aria-pressed={tab === 'snapshots'} onClick={() => { setTab('snapshots'); setFeedback(''); }}>
-          <History size={16} /> Seus dados ({store.snapshots.length})
-        </button>
-        <button className={tab === 'releases' ? 'is-active' : ''} aria-pressed={tab === 'releases'} onClick={() => { setTab('releases'); setFeedback(''); }}>
-          <GitBranch size={16} /> Versões do app (v{CURRENT_APP_VERSION})
-        </button>
-      </nav>
+      <div className="px-6 pt-4">
+        <GlassTabs<'snapshots' | 'releases'>
+          aria-label="Abas de versões"
+          value={tab}
+          onValueChange={(next) => { setTab(next); setFeedback(''); }}
+          size="md"
+          className="surreal-nav-glass w-full [&>button]:flex-1"
+          highlightClassName="surreal-nav-glass-highlight"
+          options={[
+            { value: 'snapshots', label: `Seus dados (${store.snapshots.length})`, icon: <History size={15} /> },
+            { value: 'releases', label: `Versões do app (v${CURRENT_APP_VERSION})`, icon: <GitBranch size={15} /> },
+          ]}
+        />
+      </div>
 
       <div className="settings-content" key={tab}>
         {tab === 'snapshots' && (
@@ -91,17 +98,27 @@ export function VersionsPanel({ onClose, onNotice }: { onClose: () => void; onNo
             <form className="version-create-form" onSubmit={handleSave}>
               <label className="field">
                 <span>Nome do ponto de restauração</span>
-                <input
+                <GlassInput
+                  size="md"
+                  className="w-full"
                   data-autofocus
                   value={label}
-                  onChange={(event) => setLabel(event.target.value)}
+                  onValueChange={setLabel}
+                  clearLabel="Limpar nome"
                   maxLength={72}
                   placeholder="Ex.: Fechamento de dezembro, Antes de importar fatura…"
                 />
               </label>
-              <button className="button button--primary" type="submit">
-                <BookmarkPlus size={16} /> Salvar versão
-              </button>
+              <GlassButton
+                material="tinted"
+                size="md"
+                type="submit"
+                className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+                icon={<BookmarkPlus size={15} />}
+                iconPosition="start"
+              >
+                Salvar versão
+              </GlassButton>
             </form>
 
             {store.snapshots.length === 0 ? (

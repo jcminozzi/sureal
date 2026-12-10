@@ -454,7 +454,7 @@ export function FinanceApp() {
             >
               <span className="inline-flex items-center gap-1.5">
                 <History size={15} />
-                <span>v{CURRENT_APP_VERSION.slice(0, 3)}</span>
+                <span>v{CURRENT_APP_VERSION.replace(/\.0$/, '')}</span>
                 {store.snapshots.length > 0 && <em className="version-trigger__count">{store.snapshots.length}</em>}
               </span>
             </GlassButton>
@@ -664,8 +664,42 @@ export function FinanceApp() {
           {view === 'goals' && (
             <div className="view-stack">
               <section className="goal-hero"><div><span className="eyebrow">Planos com propósito</span><h2>Planos que saem do papel.</h2><p>Crie metas e atualize o progresso sempre que guardar um valor.</p></div><Flag size={48} /></section>
-              <form className="goal-form panel" onSubmit={addGoal}><label className="field"><span>Nome da meta</span><input value={goalName} onChange={(event) => setGoalName(event.target.value)} placeholder="Ex.: viagem, reserva, notebook" /></label><label className="field"><span>Valor desejado</span><div className="money-input"><span>R$</span><input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(event.target.value)} placeholder="0,00" /></div></label><button className="button button--primary" type="submit" disabled={!goalName.trim() || parseMoneyInput(goalTarget) <= 0}><Plus size={17} /> Criar meta</button></form>
-              {store.goals.length === 0 ? <div className="panel"><EmptyState title="Nenhuma meta ainda" text="Escolha algo importante para você e acompanhe cada passo." /></div> : <section className="goals-grid">{store.goals.map((goal) => <GoalCard key={goal.id} goal={goal} hidden={store.isPrivacyMode} onUpdate={(changes, msg) => { store.updateGoal(goal.id, changes); setNotice({ message: msg ?? 'Meta atualizada.' }); }} onDelete={() => window.confirm(`Excluir a meta “${goal.name}”?`) && store.deleteGoal(goal.id)} />)}</section>}
+              <GlassCard
+                blur={6}
+                tint={0.76}
+                optics={{ borderAlpha: 0.12, borderColor: '#ffffff', outlineAlpha: 0.08, saturation: 1.15 }}
+                className="surreal-glass-panel"
+              >
+                <form className="goal-form" onSubmit={addGoal}>
+                  <label className="field">
+                    <span>Nome da meta</span>
+                    <GlassInput
+                      size="md"
+                      className="w-full"
+                      value={goalName}
+                      onValueChange={setGoalName}
+                      clearLabel="Limpar nome da meta"
+                      placeholder="Ex.: viagem, reserva, notebook"
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Valor desejado</span>
+                    <div className="money-input"><span>R$</span><input inputMode="decimal" value={goalTarget} onChange={(event) => setGoalTarget(event.target.value)} placeholder="0,00" /></div>
+                  </label>
+                  <GlassButton
+                    material="tinted"
+                    size="md"
+                    type="submit"
+                    disabled={!goalName.trim() || parseMoneyInput(goalTarget) <= 0}
+                    className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+                    icon={<Plus size={16} />}
+                    iconPosition="start"
+                  >
+                    Criar meta
+                  </GlassButton>
+                </form>
+              </GlassCard>
+              {store.goals.length === 0 ? <GlassCard blur={6} tint={0.76} optics={{ borderAlpha: 0.12, borderColor: '#ffffff', outlineAlpha: 0.08, saturation: 1.15 }} className="surreal-glass-panel"><EmptyState title="Nenhuma meta ainda" text="Escolha algo importante para você e acompanhe cada passo." /></GlassCard> : <section className="goals-grid">{store.goals.map((goal) => <GoalCard key={goal.id} goal={goal} hidden={store.isPrivacyMode} onUpdate={(changes, msg) => { store.updateGoal(goal.id, changes); setNotice({ message: msg ?? 'Meta atualizada.' }); }} onDelete={() => window.confirm(`Excluir a meta “${goal.name}”?`) && store.deleteGoal(goal.id)} />)}</section>}
             </div>
           )}
 

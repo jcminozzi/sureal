@@ -5,7 +5,9 @@ import { CategoryIcon } from './CategoryIcon';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../constants/categories';
 import { suggestCardInvoiceDate } from '../lib/cards';
 import { calculateFixedInstallment, formatCurrency, parseMoneyInput, toDateInput, toLocalIso } from '../lib/finance';
+import { useStore } from '../store/useStore';
 import type { Card, PaymentSplit, Transaction, TransactionDraft, TransactionStatus, TransactionType } from '../types';
+import { GlassButton, GlassInput, GlassSwitch, GlassTabs } from '@/components/liquid-glass';
 
 interface TransactionFormProps {
   cards: Card[];
@@ -40,6 +42,7 @@ const makeSplit = (cardId = '', amount = ''): SplitInput => ({
 });
 
 export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSeriesCount = 0, onDeleteSeries, initialType = 'expense', initialDate, onOpenCards, onClose, onCreate, onUpdate }: TransactionFormProps) {
+  const theme = useStore((state) => state.theme);
   const [type, setType] = useState<TransactionType>(transaction?.type ?? initialType);
   const [amount, setAmount] = useState(transaction ? String(transaction.amount).replace('.', ',') : '');
   const [description, setDescription] = useState(transaction?.description ?? '');
@@ -162,26 +165,59 @@ export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSe
         </header>
 
         <form onSubmit={submit} className="transaction-form">
-          <div className="segmented" aria-label="Tipo do lançamento">
-            <button type="button" className={type === 'expense' ? 'is-active is-expense' : ''} onClick={() => changeType('expense')} aria-pressed={type === 'expense'}>Despesa</button>
-            <button type="button" className={type === 'income' ? 'is-active is-income' : ''} onClick={() => changeType('income')} aria-pressed={type === 'income'}>Receita</button>
-          </div>
+          <GlassTabs<TransactionType>
+            aria-label="Tipo do lançamento"
+            value={type}
+            onValueChange={changeType}
+            size="md"
+            className="surreal-nav-glass w-full [&>button]:flex-1"
+            highlightClassName="surreal-nav-glass-highlight"
+            options={[
+              { value: 'expense', label: 'Despesa' },
+              { value: 'income', label: 'Receita' },
+            ]}
+          />
 
           <label className="amount-field"><span>{type === 'expense' ? 'Valor da despesa' : 'Valor da entrada'}</span><div><small>R$</small><input autoFocus data-autofocus inputMode="decimal" value={amount} onChange={(event) => { setAmount(event.target.value); setError(''); }} placeholder="0,00" aria-label="Valor" /></div></label>
 
           <div className="form-grid">
-            <label className="field field--wide"><span>Descrição</span><input value={description} onChange={(event) => setDescription(event.target.value)} placeholder={type === 'expense' ? 'Ex.: mercado da semana' : 'Ex.: salário'} maxLength={80} /></label>
-
+            <label className="field field--wide">
+              <span>Descrição</span>
+              <GlassInput
+                size="md"
+                className="w-full"
+                value={description}
+                onValueChange={setDescription}
+                clearLabel="Limpar descrição"
+                placeholder={type === 'expense' ? 'Ex.: mercado da semana' : 'Ex.: salário'}
+                maxLength={80}
+              />
+            </label>
           </div>
 
           <label className="field category-select"><span>Categoria</span><div><CategoryIcon label={categoryLabel} /><select required value={categoryLabel} onChange={(event) => { setCategoryLabel(event.target.value); setError(''); }}><option value="">Selecione uma categoria</option>{!categories.some((category) => category.label === categoryLabel) && categoryLabel && <option value={categoryLabel}>{categoryLabel}</option>}{categories.map((category) => <option key={category.id} value={category.label}>{category.label}</option>)}</select></div></label>
 
           {type === 'expense' && cards.length > 0 && (
             <section className="payment-section">
-              <div className="payment-mode" aria-label="Forma de pagamento">
-                <button type="button" className={paymentMode === 'cash' ? 'is-active' : ''} onClick={() => { setPaymentMode('cash'); if (!transaction) setStatus('paid'); }}><WalletCards size={17} /> Pix, débito ou dinheiro</button>
-                <button type="button" className={paymentMode === 'card' ? 'is-active' : ''} onClick={() => { setPaymentMode('card'); if (!transaction) setStatus('pending'); setRepeatMonthly(false); }}><CreditCard size={17} /> Cartão de crédito</button>
-              </div>
+              <GlassTabs<'cash' | 'card'>
+                aria-label="Forma de pagamento"
+                value={paymentMode}
+                onValueChange={(nextMode) => {
+                  setPaymentMode(nextMode);
+                  if (nextMode === 'cash' && !transaction) setStatus('paid');
+                  if (nextMode === 'card') {
+                    if (!transaction) setStatus('pending');
+                    setRepeatMonthly(false);
+                  }
+                }}
+                size="md"
+                className="surreal-nav-glass w-full [&>button]:flex-1"
+                highlightClassName="surreal-nav-glass-highlight"
+                options={[
+                  { value: 'cash', label: 'Pix, débito ou dinheiro', icon: <WalletCards size={15} /> },
+                  { value: 'card', label: 'Cartão de crédito', icon: <CreditCard size={15} /> },
+                ]}
+              />
 
               {paymentMode === 'card' && (
                 <div className="split-payment">
@@ -221,7 +257,18 @@ export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSe
             <label className="field"><span><CalendarDays size={15} /> Data</span><input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
             {(paymentMode === 'cash' || transaction) && <label className="field"><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value as TransactionStatus)}><option value="paid">{type === 'income' ? 'Recebido' : 'Pago'}</option><option value="pending">Pendente</option></select></label>}
           </div>
-          {!transaction && paymentMode === 'cash' && <label className="check-row"><input type="checkbox" checked={repeatMonthly} onChange={(event) => setRepeatMonthly(event.target.checked)} /><span><Repeat2 size={18} /><strong>Repetir por 12 meses</strong><small>Ideal para salário, aluguel e assinaturas.</small></span></label>}
+          {!transaction && paymentMode === 'cash' && (
+            <div className="surreal-settings-switch-row px-1 py-2">
+              <div className="flex items-center gap-2.5">
+                <Repeat2 size={18} className="text-[var(--brand)] shrink-0" />
+                <div>
+                  <strong>Repetir por 12 meses</strong>
+                  <small>Ideal para salário, aluguel e assinaturas.</small>
+                </div>
+              </div>
+              <GlassSwitch checked={repeatMonthly} onChange={setRepeatMonthly} theme={theme} color="#10b981" size="sm" />
+            </div>
+          )}
           </div>}
           {transaction && seriesCount > 1 && onDeleteSeries && (
             <section className="series-manage-box" aria-label="Gerenciar série de lançamentos">
@@ -243,7 +290,20 @@ export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSe
           )}
           {type === 'expense' && cards.length === 0 && <p className="form-hint form-hint--notice"><button type="button" className="text-button" onClick={onOpenCards}><CreditCard size={16} /> Cadastrar cartão para parcelar compras</button></p>}
           {error && <p className="form-error" role="alert">{error}</p>}
-          <footer className="modal__footer"><button type="button" className="button button--ghost" onClick={onClose}>Cancelar</button><button type="submit" className="button button--primary" aria-label={transaction ? 'Salvar mudanças' : 'Adicionar lançamento'}><Check size={18} /> {transaction ? 'Salvar mudanças' : 'Adicionar'}</button></footer>
+          <footer className="modal__footer">
+            <GlassButton material="clear" size="sm" pull={false} onClick={onClose}>Cancelar</GlassButton>
+            <GlassButton
+              material="tinted"
+              size="md"
+              type="submit"
+              className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+              icon={<Check size={16} />}
+              iconPosition="start"
+              aria-label={transaction ? 'Salvar mudanças' : 'Adicionar lançamento'}
+            >
+              {transaction ? 'Salvar mudanças' : 'Adicionar'}
+            </GlassButton>
+          </footer>
         </form>
     </Modal>
   );

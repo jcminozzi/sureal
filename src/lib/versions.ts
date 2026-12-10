@@ -10,9 +10,18 @@ export interface AppReleaseEntry {
   highlights: string[];
 }
 
-export const CURRENT_APP_VERSION = '5.9.0';
+export const CURRENT_APP_VERSION = '5.9.1';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
+  {
+    version: '5.9.1',
+    tag: 'v5.9.1',
+    title: 'Liquid Glass em Todos os Modais, Menu Lateral & Contraste Global',
+    highlights: [
+      'Todos os modais (Novo lançamento, Configurações, Versões, Minha conta, Patrimônio) e o menu lateral agora usam vidro fosco refinado e componentes Liquid Glass (GlassTabs, GlassInput, GlassSwitch, GlassButton)',
+      'Contraste corrigido em todos os botões primários, secundários e estados desabilitados (+ Adicionar, + Criar meta, Salvar) nos modos claro e escuro',
+    ],
+  },
   {
     version: '5.9.0',
     tag: 'v5.9.0',

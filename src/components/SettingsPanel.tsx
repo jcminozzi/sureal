@@ -227,18 +227,28 @@ export function SettingsPanel({ onClose, onOpenImporter, onOpenVersions, initial
               <label className="field field--small"><span>Fechamento</span><input type="number" min="1" max="31" value={closingDay} onChange={(event) => setClosingDay(event.target.value)} /></label>
               <label className="field field--small"><span>Vencimento</span><input type="number" min="1" max="31" value={dueDay} onChange={(event) => setDueDay(event.target.value)} /></label>
               <label className="field"><span>Limite (opcional)</span><div className="money-input"><span>R$</span><input inputMode="decimal" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} placeholder="Sem limite" /></div></label>
-              <button className="button button--secondary" type="submit" disabled={!bankName.trim()}><Plus size={17} /> Adicionar</button>
+              <GlassButton
+                material="tinted"
+                size="md"
+                type="submit"
+                disabled={!bankName.trim()}
+                className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+                icon={<Plus size={16} />}
+                iconPosition="start"
+              >
+                Adicionar
+              </GlassButton>
             </form>
           </section>}
 
           {section === 'data' && <section className="settings-section">
             <div className="settings-section__title"><HardDrive size={20} /><div><h3>Seus dados</h3><p>Ficam apenas neste navegador. Faça backup antes de trocar de aparelho.</p></div></div>
             <div className="settings-actions">
-              <button className="button button--secondary" onClick={onOpenImporter}><FileUp size={17} /> Importar OFX/CSV/PDF</button>
-              {onOpenVersions && <button className="button button--secondary" onClick={onOpenVersions}><History size={17} /> Versões e pontos ({store.snapshots.length})</button>}
-              <button className="button button--secondary" onClick={exportBackup}><Download size={17} /> Baixar backup</button>
-              <button className="button button--secondary" onClick={exportCsv}><FileDown size={17} /> Exportar planilha</button>
-              <button className="button button--ghost" onClick={() => importRef.current?.click()}><Upload size={17} /> Restaurar backup</button>
+              <GlassButton material="clear" size="sm" icon={<FileUp size={15} />} iconPosition="start" onClick={onOpenImporter}>Importar OFX/CSV/PDF</GlassButton>
+              {onOpenVersions && <GlassButton material="clear" size="sm" icon={<History size={15} />} iconPosition="start" onClick={onOpenVersions}>Versões e pontos ({store.snapshots.length})</GlassButton>}
+              <GlassButton material="clear" size="sm" icon={<Download size={15} />} iconPosition="start" onClick={exportBackup}>Baixar backup</GlassButton>
+              <GlassButton material="clear" size="sm" icon={<FileDown size={15} />} iconPosition="start" onClick={exportCsv}>Exportar planilha</GlassButton>
+              <GlassButton material="clear" size="sm" icon={<Upload size={15} />} iconPosition="start" onClick={() => importRef.current?.click()}>Restaurar backup</GlassButton>
               <input ref={importRef} className="sr-only" type="file" accept="application/json,.json" onChange={importBackup} />
             </div>
             <div className="privacy-note"><ShieldCheck size={19} /><span><strong>Privacidade local</strong><small>Nenhum lançamento financeiro é enviado para uma conta ou servidor pelo aplicativo.</small></span></div>

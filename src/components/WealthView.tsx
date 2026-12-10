@@ -5,6 +5,14 @@ import { BadgeCheck, Banknote, Check, Landmark, LineChart, Plus, RefreshCw, Shie
 import { calculateFixedInstallment, createLoanPlan, formatCurrency, parseMoneyInput, toDateInput } from '../lib/finance';
 import { useStore } from '../store/useStore';
 import type { Investment, InvestmentType, LoanDraft, LoanType } from '../types';
+import { GlassActionButton, GlassButton, GlassCard, GlassTabs, type GlassOptics } from '@/components/liquid-glass';
+
+const WEALTH_GLASS_OPTICS: GlassOptics = {
+  borderAlpha: 0.12,
+  borderColor: '#ffffff',
+  outlineAlpha: 0.08,
+  saturation: 1.15,
+};
 
 const INVESTMENT_TYPES: { value: InvestmentType; label: string }[] = [
   { value: 'fixed-income', label: 'CDB / RDB / LCI' },
@@ -120,9 +128,76 @@ export function WealthView({ hidden }: { hidden: boolean }) {
     <div className="view-stack wealth-view">
       <section className="wealth-hero"><div><span className="eyebrow">Seu mapa financeiro</span><h2>Patrimônio e dívidas no mesmo lugar.</h2><p>Acompanhe investimentos, empréstimos e o impacto real dos juros sem misturar tudo com os gastos do dia a dia.</p></div><div className="wealth-net"><small>Posição monitorada</small><strong>{formatCurrency(netWorth, hidden)}</strong><span>Investimentos menos parcelas a vencer</span></div></section>
       <section className="wealth-summary"><article><span className="wealth-summary__icon is-green"><LineChart size={20} /></span><small>Valor dos investimentos</small><strong>{formatCurrency(currentValue, hidden)}</strong><em className={gain >= 0 ? 'is-positive' : 'is-negative'}>{gain >= 0 ? '+' : ''}{formatCurrency(gain, hidden)} desde os aportes</em></article><article><span className="wealth-summary__icon is-orange"><Landmark size={20} /></span><small>Parcelas a vencer</small><strong>{formatCurrency(outstandingDebt, hidden)}</strong><em>{store.loans.length} {store.loans.length === 1 ? 'contrato acompanhado' : 'contratos acompanhados'}</em></article></section>
-      <div className="wealth-tabs"><button className={section === 'investments' ? 'is-active' : ''} onClick={() => setSection('investments')}><TrendingUp size={18} /> Investimentos</button><button className={section === 'debts' ? 'is-active' : ''} onClick={() => setSection('debts')}><Landmark size={18} /> Empréstimos e dívidas</button></div>
-      {section === 'investments' && <section className="panel wealth-panel"><header className="panel__header panel__header--wrap"><div><span className="eyebrow">Carteira manual</span><h2>Seus investimentos</h2></div><button className="button button--primary" onClick={() => setInvestmentForm(true)}><Plus size={17} /> Adicionar investimento</button></header>{store.investments.length === 0 ? <div className="empty-state"><span className="empty-state__icon"><TrendingUp size={24} /></span><h3>Nenhum investimento acompanhado</h3><p>Cadastre seus ativos e atualize o valor quando quiser.</p><button className="button button--secondary" onClick={() => setInvestmentForm(true)}>Adicionar primeiro ativo</button></div> : <div className="assets-grid">{store.investments.map((investment) => <InvestmentCard key={investment.id} investment={investment} hidden={hidden} />)}</div>}</section>}
-      {section === 'debts' && <section className="panel wealth-panel"><header className="panel__header panel__header--wrap"><div><span className="eyebrow">Cronogramas claros</span><h2>Empréstimos e financiamentos</h2></div><button className="button button--primary" onClick={() => setLoanForm(true)}><Plus size={17} /> Registrar dívida</button></header>{loanSummaries.length === 0 ? <div className="empty-state"><span className="empty-state__icon"><Landmark size={24} /></span><h3>Nenhuma dívida registrada</h3><p>Simule as parcelas, veja o custo dos juros e acompanhe cada pagamento.</p><button className="button button--secondary" onClick={() => setLoanForm(true)}>Registrar primeira dívida</button></div> : <div className="loan-list">{loanSummaries.map(({ loan, paidCount, pending, outstanding }) => { const progress = Math.round((paidCount / loan.installments) * 100); const nextPayment = pending[0]; return <article className="loan-card" key={loan.id}><header><span className="loan-card__icon"><Landmark size={20} /></span><div><strong>{loan.name}</strong><small>{loan.lender} · {loan.installments} parcelas · {loan.monthlyRate.toFixed(2).replace('.', ',')}% a.m.</small></div><button className="icon-button icon-button--danger" onClick={() => window.confirm(`Excluir ${loan.name} e suas parcelas?`) && store.deleteLoan(loan.id)} aria-label={`Excluir ${loan.name}`}><Trash2 size={16} /></button></header><div className="loan-card__numbers"><span><small>Parcela</small><strong>{formatCurrency(loan.installmentValue, hidden)}</strong></span><span><small>A vencer</small><strong>{formatCurrency(outstanding, hidden)}</strong></span><span><small>Custo dos juros</small><strong>{formatCurrency(loan.totalPayable - loan.principal, hidden)}</strong></span></div><div className="loan-progress"><div><span>{paidCount} de {loan.installments} pagas</span><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>{nextPayment ? <button className="button button--secondary loan-card__pay" onClick={() => store.updateTransaction(nextPayment.id, { status: 'paid' })}><Check size={16} /> Marcar próxima parcela como paga</button> : <div className="loan-complete"><BadgeCheck size={18} /> Dívida concluída</div>}</article>; })}</div>}</section>}
+      <GlassTabs<'investments' | 'debts'>
+        aria-label="Seções de patrimônio"
+        value={section}
+        onValueChange={setSection}
+        size="md"
+        className="surreal-nav-glass w-max"
+        highlightClassName="surreal-nav-glass-highlight"
+        options={[
+          { value: 'investments', label: 'Investimentos', icon: <TrendingUp size={16} /> },
+          { value: 'debts', label: 'Empréstimos e dívidas', icon: <Landmark size={16} /> },
+        ]}
+      />
+      {section === 'investments' && (
+        <GlassCard blur={6} tint={0.76} optics={WEALTH_GLASS_OPTICS} className="surreal-glass-panel wealth-panel">
+          <header className="panel__header panel__header--wrap">
+            <div><span className="eyebrow">Carteira manual</span><h2>Seus investimentos</h2></div>
+            <GlassActionButton
+              material="tinted"
+              size="sm"
+              resetAfter={650}
+              className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+              icon={<Plus size={15} />}
+              onAction={() => setInvestmentForm(true)}
+            >
+              Adicionar investimento
+            </GlassActionButton>
+          </header>
+          {store.investments.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-state__icon"><TrendingUp size={24} /></span>
+              <h3>Nenhum investimento acompanhado</h3>
+              <p>Cadastre seus ativos e atualize o valor quando quiser.</p>
+              <GlassButton material="tinted" size="sm" className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]" icon={<Plus size={15} />} iconPosition="start" onClick={() => setInvestmentForm(true)}>
+                Adicionar primeiro ativo
+              </GlassButton>
+            </div>
+          ) : (
+            <div className="assets-grid">{store.investments.map((investment) => <InvestmentCard key={investment.id} investment={investment} hidden={hidden} />)}</div>
+          )}
+        </GlassCard>
+      )}
+      {section === 'debts' && (
+        <GlassCard blur={6} tint={0.76} optics={WEALTH_GLASS_OPTICS} className="surreal-glass-panel wealth-panel">
+          <header className="panel__header panel__header--wrap">
+            <div><span className="eyebrow">Cronogramas claros</span><h2>Empréstimos e financiamentos</h2></div>
+            <GlassActionButton
+              material="tinted"
+              size="sm"
+              resetAfter={650}
+              className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+              icon={<Plus size={15} />}
+              onAction={() => setLoanForm(true)}
+            >
+              Registrar dívida
+            </GlassActionButton>
+          </header>
+          {loanSummaries.length === 0 ? (
+            <div className="empty-state">
+              <span className="empty-state__icon"><Landmark size={24} /></span>
+              <h3>Nenhuma dívida registrada</h3>
+              <p>Simule as parcelas, veja o custo dos juros e acompanhe cada pagamento.</p>
+              <GlassButton material="tinted" size="sm" className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]" icon={<Plus size={15} />} iconPosition="start" onClick={() => setLoanForm(true)}>
+                Registrar primeira dívida
+              </GlassButton>
+            </div>
+          ) : (
+            <div className="loan-list">{loanSummaries.map(({ loan, paidCount, pending, outstanding }) => { const progress = Math.round((paidCount / loan.installments) * 100); const nextPayment = pending[0]; return <article className="loan-card" key={loan.id}><header><span className="loan-card__icon"><Landmark size={20} /></span><div><strong>{loan.name}</strong><small>{loan.lender} · {loan.installments} parcelas · {loan.monthlyRate.toFixed(2).replace('.', ',')}% a.m.</small></div><button className="icon-button icon-button--danger" onClick={() => window.confirm(`Excluir ${loan.name} e suas parcelas?`) && store.deleteLoan(loan.id)} aria-label={`Excluir ${loan.name}`}><Trash2 size={16} /></button></header><div className="loan-card__numbers"><span><small>Parcela</small><strong>{formatCurrency(loan.installmentValue, hidden)}</strong></span><span><small>A vencer</small><strong>{formatCurrency(outstanding, hidden)}</strong></span><span><small>Custo dos juros</small><strong>{formatCurrency(loan.totalPayable - loan.principal, hidden)}</strong></span></div><div className="loan-progress"><div><span>{paidCount} de {loan.installments} pagas</span><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: `${progress}%` }} /></div></div>{nextPayment ? <button className="button button--secondary loan-card__pay" onClick={() => store.updateTransaction(nextPayment.id, { status: 'paid' })}><Check size={16} /> Marcar próxima parcela como paga</button> : <div className="loan-complete"><BadgeCheck size={18} /> Dívida concluída</div>}</article>; })}</div>
+          )}
+        </GlassCard>
+      )}
       {investmentForm && <InvestmentForm onClose={() => setInvestmentForm(false)} />}
       {loanForm && <LoanForm onClose={() => setLoanForm(false)} />}
     </div>
