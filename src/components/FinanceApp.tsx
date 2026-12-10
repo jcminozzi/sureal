@@ -23,10 +23,14 @@ import { TransactionForm } from './TransactionForm';
 import { VersionsPanel } from './VersionsPanel';
 import { WealthView } from './WealthView';
 import {
+  GlassActionButton,
   GlassButton,
   GlassButtonGroup,
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
+  GlassCard,
+  GlassInput,
+  GlassSwitch,
   GlassTabs,
 } from '@/components/liquid-glass';
 
@@ -419,12 +423,21 @@ export function FinanceApp() {
               aria-label="Navegação rápida"
               value={view}
               onValueChange={setView}
-              size="md"
+              size="sm"
               className="surreal-nav-glass"
               highlightClassName="surreal-nav-glass-highlight"
               options={navItems.map((item) => ({
                 value: item.id,
-                label: item.label,
+                label:
+                  item.id === 'overview'
+                    ? 'Início'
+                    : item.id === 'assistant'
+                      ? 'IQ'
+                      : item.id === 'transactions'
+                        ? 'Extrato'
+                        : item.id === 'budgets'
+                          ? 'Limites'
+                          : item.label,
                 icon: item.icon,
               }))}
             />
@@ -446,21 +459,15 @@ export function FinanceApp() {
               </span>
             </GlassButton>
 
-            <GlassButton
-              material="clear"
-              size="sm"
-              className="surreal-account-glass account-open"
-              aria-label="Minha conta"
-              title="Minha conta"
-              onClick={() => setAccountOpen(true)}
-            >
-              <span className="inline-flex items-center gap-1.5">
+            <GlassButtonGroup size="sm" className="surreal-utility-group" aria-label="Controles de conta e visualização">
+              <GlassButtonGroupItem
+                onClick={() => setAccountOpen(true)}
+                aria-label="Minha conta"
+                title="Minha conta"
+              >
                 <Wallet size={16} />
-                <span className="surreal-account-label">Conta</span>
-              </span>
-            </GlassButton>
-
-            <GlassButtonGroup size="sm" aria-label="Controles de visualização">
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
               <GlassButtonGroupItem
                 onClick={() => store.setIsPrivacyMode(!store.isPrivacyMode)}
                 aria-label={store.isPrivacyMode ? 'Mostrar valores' : 'Ocultar valores'}
@@ -486,16 +493,18 @@ export function FinanceApp() {
               </GlassButtonGroupItem>
             </GlassButtonGroup>
 
-            <GlassButton
+            <GlassActionButton
               material="tinted"
               size="sm"
-              className="surreal-primary-glass topbar__add"
-              icon={<Plus size={16} />}
-              iconPosition="start"
-              onClick={() => openNewTransaction()}
+              resetAfter={650}
+              className="surreal-topbar-action bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]"
+              icon={<Plus size={15} />}
+              pendingLabel="Abrindo"
+              successLabel="Novo"
+              onAction={() => openNewTransaction()}
             >
               Novo
-            </GlassButton>
+            </GlassActionButton>
           </div>
         </header>
 
@@ -507,8 +516,8 @@ export function FinanceApp() {
               <p>{view === 'assistant' ? 'Converse, simule cenários e aja com confirmação.' : view === 'overview' ? 'Seu mês, em perspectiva editorial.' : view === 'transactions' ? 'Encontre, filtre e organize cada movimento.' : 'Organize hoje. Planeje o próximo passo.'}</p>
             </div>
           {view !== 'assistant' && view !== 'goals' && view !== 'wealth' &&
-          <section className="month-toolbar" aria-label="Escolher mês">
-            <GlassButtonGroup size="sm" className="surreal-month-glass" aria-label="Navegar entre meses">
+          <section className="surreal-month-bar" aria-label="Escolher mês">
+            <GlassButtonGroup size="sm" orientation="horizontal" className="surreal-month-group" aria-label="Navegar entre meses">
               <GlassButtonGroupItem onClick={() => store.setCurrentDate((date) => subMonths(date, 1))} aria-label="Mês anterior">
                 <ArrowLeft size={16} />
               </GlassButtonGroupItem>
@@ -520,7 +529,7 @@ export function FinanceApp() {
                 </label>
                 {!isSameMonth(store.currentDate, new Date()) && (
                   <button type="button" className="surreal-month-reset" onClick={() => store.setCurrentDate(new Date())}>
-                    Voltar para hoje
+                    Hoje
                   </button>
                 )}
               </div>
@@ -543,10 +552,81 @@ export function FinanceApp() {
             }} />}
 
           {view === 'transactions' && (
-            <section className="panel transactions-panel">
-              <header className="panel__header panel__header--wrap"><div><span className="eyebrow">{filteredTransactions.length} lançamentos · {allMonths ? 'Todo o histórico' : currentMonthLabel}</span><h2>Seus lançamentos</h2></div><div className="panel-actions"><button className="button button--secondary" onClick={() => setImportOpen(true)}><FileUp size={17} /> Importar extrato</button><button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar</button></div></header>
-              <div className="history-tools">
-                <label className="history-toggle"><input type="checkbox" checked={allMonths} onChange={(event) => setAllMonths(event.target.checked)} /> Buscar em todo o histórico</label>
+            <GlassCard
+              blur={6}
+              tint={0.76}
+              optics={{ borderAlpha: 0.12, borderColor: '#ffffff', outlineAlpha: 0.08, saturation: 1.15 }}
+              className="surreal-glass-panel transactions-panel"
+            >
+              <header className="panel__header panel__header--wrap">
+                <div><span className="eyebrow">{filteredTransactions.length} lançamentos · {allMonths ? 'Todo o histórico' : currentMonthLabel}</span><h2>Seus lançamentos</h2></div>
+                <div className="panel-actions">
+                  <GlassButton material="clear" size="sm" icon={<FileUp size={15} />} iconPosition="start" onClick={() => setImportOpen(true)}>Importar extrato</GlassButton>
+                  <GlassActionButton
+                    material="tinted"
+                    size="sm"
+                    resetAfter={650}
+                    className="bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]"
+                    icon={<Plus size={15} />}
+                    onAction={() => openNewTransaction()}
+                  >
+                    Adicionar
+                  </GlassActionButton>
+                </div>
+              </header>
+              <div className="surreal-tx-glass-toolbar">
+                <GlassSwitch
+                  checked={allMonths}
+                  onChange={setAllMonths}
+                  label="Todo o histórico"
+                  theme={store.theme}
+                  color="#10b981"
+                  size="sm"
+                />
+                <div className="surreal-tx-glass-filters">
+                  <GlassTabs<TransactionFilter>
+                    aria-label="Filtrar por tipo"
+                    value={typeFilter}
+                    onValueChange={setTypeFilter}
+                    size="sm"
+                    className="surreal-nav-glass"
+                    highlightClassName="surreal-nav-glass-highlight"
+                    options={[
+                      { value: 'all', label: 'Todos' },
+                      { value: 'expense', label: 'Saídas' },
+                      { value: 'income', label: 'Entradas' },
+                    ]}
+                  />
+                  <GlassTabs<StatusFilter>
+                    aria-label="Filtrar por status"
+                    value={statusFilter}
+                    onValueChange={setStatusFilter}
+                    size="sm"
+                    className="surreal-nav-glass"
+                    highlightClassName="surreal-nav-glass-highlight"
+                    options={[
+                      { value: 'all', label: 'Qualquer status' },
+                      { value: 'paid', label: 'Pagos' },
+                      { value: 'pending', label: 'Pendentes' },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div className="filters">
+                <GlassInput
+                  size="md"
+                  className="w-full"
+                  start={<Search size={16} />}
+                  value={search}
+                  onValueChange={setSearch}
+                  clearLabel="Limpar busca"
+                  aria-label="Buscar lançamento ou categoria"
+                  placeholder="Buscar lançamento ou categoria"
+                />
+                <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Filtrar por categoria">
+                  <option value="">Todas as categorias</option>
+                  {CATEGORIES.map((category) => <option key={category.id} value={category.label}>{category.label}</option>)}
+                </select>
                 <div className="history-tools__selects">
                   {store.cards.length > 0 && <select aria-label="Filtrar por cartão" value={cardFilter} onChange={(event) => setCardFilter(event.target.value)}><option value="">Todos os cartões</option>{store.cards.map((card) => <option key={card.id} value={card.id}>{card.bankName}</option>)}</select>}
                   <select aria-label="Ordenar lançamentos" value={sortBy} onChange={(event) => setSortBy(event.target.value as SortMode)}>
@@ -556,15 +636,6 @@ export function FinanceApp() {
                     <option value="amount-asc">Menor valor</option>
                   </select>
                 </div>
-              </div>
-              <div className="filters filters--four">
-                <label className="search-field"><Search size={18} /><input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Buscar lançamento ou categoria" placeholder="Buscar lançamento ou categoria" />{search && <button onClick={() => setSearch('')} aria-label="Limpar busca"><X size={16} /></button>}</label>
-                <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} aria-label="Filtrar por categoria">
-                  <option value="">Todas as categorias</option>
-                  {CATEGORIES.map((category) => <option key={category.id} value={category.label}>{category.label}</option>)}
-                </select>
-                <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as TransactionFilter)} aria-label="Filtrar por tipo"><option value="all">Entradas e saídas</option><option value="expense">Somente saídas</option><option value="income">Somente entradas</option></select>
-                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)} aria-label="Filtrar por status"><option value="all">Todos os status</option><option value="paid">Pagos/recebidos</option><option value="pending">Pendentes</option></select>
               </div>
               {(filteredTransactions.length > 0 || hasActiveFilters) && (
                 <div className="filtered-summary" aria-label="Resumo dos lançamentos filtrados">
@@ -576,11 +647,11 @@ export function FinanceApp() {
                   {hasActiveFilters && <button className="text-button" onClick={clearFilters}><X size={14} /> Limpar filtros</button>}
                 </div>
               )}
-              {filteredTransactions.length === 0 ? <EmptyState title="Nada encontrado" text={allMonths ? 'Tente mudar os filtros ou a busca no histórico.' : monthlyTransactions.length === 0 ? 'Este mês ainda não tem lançamentos.' : 'Tente mudar os filtros ou a busca.'} action={hasActiveFilters ? <button className="button button--secondary" onClick={clearFilters}>Limpar filtros</button> : monthlyTransactions.length === 0 ? <button className="button button--primary" onClick={() => openNewTransaction()}><Plus size={17} /> Adicionar lançamento</button> : undefined} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => {
+              {filteredTransactions.length === 0 ? <EmptyState title="Nada encontrado" text={allMonths ? 'Tente mudar os filtros ou a busca no histórico.' : monthlyTransactions.length === 0 ? 'Este mês ainda não tem lançamentos.' : 'Tente mudar os filtros ou a busca.'} action={hasActiveFilters ? <GlassButton material="clear" size="sm" onClick={clearFilters}>Limpar filtros</GlassButton> : monthlyTransactions.length === 0 ? <GlassButton material="tinted" size="sm" className="bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]" icon={<Plus size={15} />} iconPosition="start" onClick={() => openNewTransaction()}>Adicionar lançamento</GlassButton> : undefined} /> : <div className="transaction-list">{filteredTransactions.map((transaction) => {
                 const card = transaction.cardId ? cardsById[transaction.cardId] : undefined;
                 return <TransactionItem key={transaction.id} transaction={transaction} cardName={card?.bankName} cardColor={card?.accentColor} hidden={store.isPrivacyMode} onEdit={() => { setEditingTransaction(transaction); setTransactionModal(true); }} onDelete={() => deleteTransaction(transaction)} onToggleStatus={() => { store.updateTransaction(transaction.id, { status: transaction.status === 'paid' ? 'pending' : 'paid' }); setNotice({ message: 'Status atualizado.' }); }} />;
               })}</div>}
-            </section>
+            </GlassCard>
           )}
 
           {view === 'budgets' && (
@@ -607,7 +678,7 @@ export function FinanceApp() {
       <GlassButton
         material="tinted"
         size="md"
-        className="surreal-primary-glass mobile-fab-glass"
+        className="mobile-fab-glass bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]"
         icon={<Plus size={20} />}
         iconPosition="start"
         onClick={() => openNewTransaction()}

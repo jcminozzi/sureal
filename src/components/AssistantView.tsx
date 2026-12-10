@@ -33,7 +33,7 @@ import {
 } from '../lib/financialAssistant';
 import { useStore } from '../store/useStore';
 import { AssistantMarkdown, VisualInsightCard } from './AssistantRichContent';
-import { GlassButton, GlassTabs } from '@/components/liquid-glass';
+import { GlassActionButton, GlassBadge, GlassButton, GlassTabs } from '@/components/liquid-glass';
 
 type ChatMessage = {
   id: string;
@@ -703,16 +703,18 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
             : 'Ao conversar, um recorte dos seus dados é enviado diretamente à API Gemini (se informar uma chave acima, com store=false) ou ao fallback gratuito Puter. O restante do surReal permanece 100% local.'}
         </span>
       </div>
-      <GlassButton
+      <GlassActionButton
         material="tinted"
         size="lg"
-        className="surreal-iq-cta-glass iq-activate"
+        sweep
+        className="mt-5 bg-[#59e4b9] text-[#041a13] iq-activate"
         icon={<Sparkles size={18} />}
-        iconPosition="start"
-        onClick={activate}
+        pendingLabel="Ativando"
+        successLabel="surReal IQ ativo"
+        onAction={activate}
       >
         Ativar o surReal IQ
-      </GlassButton>
+      </GlassActionButton>
     </section>
   );
 
@@ -727,7 +729,9 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
             <span>
               <strong>
                 surReal IQ
-                <em className="iq-scope-pill"><ShieldCheck size={12} /> {providerBadgeLabel}</em>
+                <GlassBadge className="bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]">
+                  {providerBadgeLabel}
+                </GlassBadge>
               </strong>
               <small>{activeModeMeta.hint}</small>
             </span>

@@ -1,10 +1,11 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { CreditCard, Download, FileDown, FileUp, HardDrive, History, Moon, Plus, ShieldCheck, Sun, Trash2, Upload, UserRound, X } from 'lucide-react';
+import { CreditCard, Download, FileDown, FileUp, HardDrive, History, Plus, ShieldCheck, Trash2, Upload, UserRound, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { CARD_PRESETS } from '../constants/cardPresets';
 import { formatCurrency, parseBackup, parseMoneyInput } from '../lib/finance';
 import { useStore } from '../store/useStore';
 import type { BackupData, Card } from '../types';
+import { GlassButton, GlassInput, GlassSwitch, GlassTabs } from '@/components/liquid-glass';
 
 export type SettingsSection = 'profile' | 'cards' | 'data';
 interface SettingsPanelProps { initialSection?: SettingsSection; onClose: () => void; onOpenImporter: () => void; onOpenVersions?: () => void }
@@ -135,15 +136,66 @@ export function SettingsPanel({ onClose, onOpenImporter, onOpenVersions, initial
           <button className="icon-button" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
         </header>
 
-        <nav className="settings-tabs" aria-label="Seções das configurações">{([{ id: 'profile', label: 'Perfil', icon: <UserRound size={17} /> }, { id: 'cards', label: 'Cartões', icon: <CreditCard size={17} /> }, { id: 'data', label: 'Seus dados', icon: <HardDrive size={17} /> }] as const).map((item) => <button key={item.id} className={section === item.id ? 'is-active' : ''} aria-pressed={section === item.id} onClick={() => { setSection(item.id); setMessage(''); }}>{item.icon}{item.label}</button>)}</nav>
+        <div className="px-6 pt-4">
+          <GlassTabs<SettingsSection>
+            aria-label="Seções das configurações"
+            value={section}
+            onValueChange={(next) => { setSection(next); setMessage(''); }}
+            size="md"
+            className="surreal-nav-glass w-full"
+            highlightClassName="surreal-nav-glass-highlight"
+            options={[
+              { value: 'profile', label: 'Perfil', icon: <UserRound size={15} /> },
+              { value: 'cards', label: 'Cartões', icon: <CreditCard size={15} /> },
+              { value: 'data', label: 'Seus dados', icon: <HardDrive size={15} /> },
+            ]}
+          />
+        </div>
         <div className="settings-content" key={section}>
           {section === 'profile' && <section className="settings-section">
             <div className="settings-section__title"><UserRound size={20} /><div><h3>Perfil e aparência</h3><p>Deixe o app com a sua cara.</p></div></div>
-            <div className="form-grid">
-              <label className="field"><span>Como quer ser chamado?</span><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Seu nome ou apelido" /></label>
-              <div className="field"><span>Tema</span><div className="theme-switch"><button className={store.theme === 'light' ? 'is-active' : ''} onClick={() => store.setTheme('light')}><Sun size={16} /> Claro</button><button className={store.theme === 'dark' ? 'is-active' : ''} onClick={() => store.setTheme('dark')}><Moon size={16} /> Escuro</button></div></div>
+            <label className="field">
+              <span>Como quer ser chamado?</span>
+              <GlassInput
+                size="md"
+                className="w-full"
+                value={name}
+                onValueChange={setName}
+                clearLabel="Limpar nome"
+                placeholder="Seu nome ou apelido"
+              />
+            </label>
+            <div className="surreal-settings-switches">
+              <div className="surreal-settings-switch-row">
+                <div>
+                  <strong>Tema escuro (Liquid Glass Obsidian)</strong>
+                  <small>Realça o brilho especular e a refração das lentes de vidro.</small>
+                </div>
+                <GlassSwitch
+                  checked={store.theme === 'dark'}
+                  onChange={(dark) => store.setTheme(dark ? 'dark' : 'light')}
+                  theme={store.theme}
+                  color="#10b981"
+                  size="md"
+                />
+              </div>
+              <div className="surreal-settings-switch-row">
+                <div>
+                  <strong>Modo privacidade</strong>
+                  <small>Oculta valores em reais em todo o painel e nos gráficos.</small>
+                </div>
+                <GlassSwitch
+                  checked={store.isPrivacyMode}
+                  onChange={(hidden) => store.setIsPrivacyMode(hidden)}
+                  theme={store.theme}
+                  color="#3b82f6"
+                  size="md"
+                />
+              </div>
             </div>
-            <button className="button button--secondary" onClick={saveProfile}>Salvar preferências</button>
+            <GlassButton material="tinted" size="sm" className="w-max bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]" onClick={saveProfile}>
+              Salvar preferências
+            </GlassButton>
           </section>}
 
           {section === 'cards' && <section className="settings-section">

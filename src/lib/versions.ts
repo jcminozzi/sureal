@@ -10,9 +10,19 @@ export interface AppReleaseEntry {
   highlights: string[];
 }
 
-export const CURRENT_APP_VERSION = '5.8.0';
+export const CURRENT_APP_VERSION = '5.9.0';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
+  {
+    version: '5.9.0',
+    tag: 'v5.9.0',
+    title: 'Experiência Liquid Glass Completa (WebGL2)',
+    highlights: [
+      'Fundo arquitetônico com grade micro-hairline e halos luminosos para refração óptica real nos modos claro e escuro',
+      'Kit completo em ação: GlassCard no painel e gráficos, GlassActionButton com gota que derrete, GlassInput com gota de limpar, GlassSwitch iOS 26, GlassBadge fluido e GlassTabs visível em desktop e tablet',
+      'Correção do seletor de mês horizontal em cápsula contínua de vidro líquido',
+    ],
+  },
   {
     version: '5.8.0',
     tag: 'v5.8.0',

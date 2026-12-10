@@ -8,6 +8,14 @@ import { useStore } from '../store/useStore';
 import type { Transaction, TransactionType } from '../types';
 import { CategoryIcon } from './CategoryIcon';
 import { FinancialCharts } from './FinancialCharts';
+import { GlassActionButton, GlassCard, type GlassOptics } from '@/components/liquid-glass';
+
+const SMOKED_CARD_OPTICS: GlassOptics = {
+  borderAlpha: 0.12,
+  borderColor: '#ffffff',
+  outlineAlpha: 0.08,
+  saturation: 1.15,
+};
 
 function Empty({ title, text }: { title: string; text: string }) {
   return <div className="empty-state"><span className="empty-state__icon"><Wallet size={24} strokeWidth={1.6} /></span><h3>{title}</h3><p>{text}</p></div>;
@@ -127,18 +135,38 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
   return (
     <div className="view-stack">
       {(!store.transactions.some((item) => item.type === 'income') || !store.transactions.some((item) => item.type === 'expense') || budget === 0) && (
-        <section className="setup-checklist" aria-label="Primeiros passos">
-          <button onClick={() => onNew('income')}><span>{store.transactions.some((item) => item.type === 'income') ? '✓' : '1'}</span><span><strong>Registre sua renda</strong><small>O ponto de partida para planejar seu mês.</small></span></button>
-          <button onClick={() => onNew('expense')}><span>{store.transactions.some((item) => item.type === 'expense') ? '✓' : '2'}</span><span><strong>Adicione suas contas</strong><small>Enxergue o que já está comprometido.</small></span></button>
-          <button onClick={onBudget}><span>{budget > 0 ? '✓' : '3'}</span><span><strong>Escolha seus limites</strong><small>Decida quanto quer gastar em cada categoria.</small></span></button>
+        <section className="surreal-setup-list" aria-label="Primeiros passos">
+          <button type="button" className="surreal-setup-item" onClick={() => onNew('income')}>
+            <span className="surreal-setup-step">{store.transactions.some((item) => item.type === 'income') ? '✓' : '1'}</span>
+            <span><strong>Registre sua renda</strong><small>O ponto de partida para planejar seu mês.</small></span>
+          </button>
+          <button type="button" className="surreal-setup-item" onClick={() => onNew('expense')}>
+            <span className="surreal-setup-step">{store.transactions.some((item) => item.type === 'expense') ? '✓' : '2'}</span>
+            <span><strong>Adicione suas contas</strong><small>Enxergue o que já está comprometido.</small></span>
+          </button>
+          <button type="button" className="surreal-setup-item" onClick={onBudget}>
+            <span className="surreal-setup-step">{budget > 0 ? '✓' : '3'}</span>
+            <span><strong>Escolha seus limites</strong><small>Decida quanto quer gastar em cada categoria.</small></span>
+          </button>
         </section>
       )}
       {store.transactions.length === 0 && (
-        <section className="start-banner">
+        <GlassCard blur={5} tint={0.72} optics={SMOKED_CARD_OPTICS} className="surreal-glass-banner">
           <span className="start-banner__icon"><Wallet size={22} /></span>
           <div><h2>Seu primeiro passo começa aqui.</h2><p>Importe um extrato ou registre uma entrada ou saída.</p></div>
-          <button className="button button--secondary" onClick={onImport}><FileUp size={17} /> Importar extrato</button>
-        </section>
+          <GlassActionButton
+            material="tinted"
+            size="md"
+            resetAfter={700}
+            className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
+            icon={<FileUp size={15} />}
+            pendingLabel="Abrindo"
+            successLabel="Pronto"
+            onAction={() => onImport()}
+          >
+            Importar extrato
+          </GlassActionButton>
+        </GlassCard>
       )}
 
       <section className="overview-top" aria-label="Resumo financeiro">
@@ -152,7 +180,9 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
                   {summary.balance < 0 ? 'Atenção ao caixa' : 'Saldo positivo'}
                 </span>
               )}
-              <span className="balance-period">{format(store.currentDate, 'MMM yyyy', { locale: ptBR })}</span>
+              <span className="balance-period-glass">
+                {format(store.currentDate, 'MMM yyyy', { locale: ptBR })}
+              </span>
             </div>
           </div>
           <strong className="balance-value" key={`${summary.balance}-${hidden}`}>{money(summary.balance)}</strong>
@@ -171,7 +201,7 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
           </footer>
         </article>
 
-        <article className="month-activity panel">
+        <GlassCard blur={6} tint={0.76} optics={SMOKED_CARD_OPTICS} className="month-activity surreal-glass-panel">
           <header className="panel__header"><h2>Movimentações do mês</h2></header>
           {[
             { label: 'Entradas recebidas', amount: summary.income, helper: summary.receivable ? `${money(summary.receivable)} a receber` : 'Recebimentos confirmados', icon: <ArrowDownLeft size={20} />, tone: 'income', options: { type: 'income' as const, status: 'all' as const } },
@@ -184,18 +214,30 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
               <ChevronRight size={16} />
             </button>
           ))}
-        </article>
+        </GlassCard>
       </section>
 
-      <div className="quick-actions" aria-label="Ações rápidas">
-        <button onClick={() => onNew('expense')}><span><Plus size={19} /></span><strong>Registrar despesa</strong><ChevronRight size={15} /></button>
-        <button onClick={() => onNew('income')}><span><ArrowDownLeft size={19} /></span><strong>Registrar receita</strong><ChevronRight size={15} /></button>
-        <button onClick={onImport}><span><FileUp size={19} /></span><strong>Importar extrato</strong><ChevronRight size={15} /></button>
-        <button onClick={onCards}><span><CreditCard size={19} /></span><strong>Meus cartões</strong><ChevronRight size={15} /></button>
+      <div className="surreal-quick-actions" aria-label="Ações rápidas">
+        <button type="button" className="surreal-quick-tile" onClick={() => onNew('expense')}>
+          <span className="surreal-quick-tile__left"><span className="surreal-quick-tile__icon"><Plus size={17} /></span>Registrar despesa</span>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="surreal-quick-tile" onClick={() => onNew('income')}>
+          <span className="surreal-quick-tile__left"><span className="surreal-quick-tile__icon"><ArrowDownLeft size={17} /></span>Registrar receita</span>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="surreal-quick-tile" onClick={onImport}>
+          <span className="surreal-quick-tile__left"><span className="surreal-quick-tile__icon"><FileUp size={17} /></span>Importar extrato</span>
+          <ChevronRight size={15} />
+        </button>
+        <button type="button" className="surreal-quick-tile" onClick={onCards}>
+          <span className="surreal-quick-tile__left"><span className="surreal-quick-tile__icon"><CreditCard size={17} /></span>Meus cartões</span>
+          <ChevronRight size={15} />
+        </button>
       </div>
 
       {cardInvoices.length > 0 && (
-        <section className="panel card-invoices-panel" aria-label="Faturas dos cartões">
+        <GlassCard blur={6} tint={0.76} optics={SMOKED_CARD_OPTICS} className="surreal-glass-panel card-invoices-panel" aria-label="Faturas dos cartões">
           <header className="panel__header panel__header--wrap">
             <div>
               <span className="eyebrow">Carteira e ciclo de crédito</span>
@@ -279,7 +321,7 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
               );
             })}
           </div>
-        </section>
+        </GlassCard>
       )}
 
       <FinancialCharts transactions={store.transactions} selectedTransactions={transactions} month={store.currentDate} hidden={hidden} onCategory={(label) => onTransactions({ type: 'expense', category: label })} />
@@ -297,7 +339,18 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
           ) : (
             <>
               <Empty title="Tudo começa com um registro" text="Adicione seu salário, uma compra ou uma conta a pagar." />
-              <button className="button button--secondary empty-action" onClick={() => onNew()}><Plus size={17} /> Criar lançamento</button>
+              <div className="flex justify-center">
+                <GlassActionButton
+                  material="tinted"
+                  size="md"
+                  resetAfter={650}
+                  className="bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]"
+                  icon={<Plus size={16} />}
+                  onAction={() => onNew()}
+                >
+                  Criar lançamento
+                </GlassActionButton>
+              </div>
             </>
           )}
         </article>

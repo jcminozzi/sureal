@@ -6,6 +6,14 @@ import { categoryDistribution, monthlyHistory } from '../lib/analytics';
 import { formatCurrency } from '../lib/finance';
 import { getCategoryColor } from '../constants/categories';
 import type { Transaction } from '../types';
+import { GlassCard, type GlassOptics } from '@/components/liquid-glass';
+
+const CHART_GLASS_OPTICS: GlassOptics = {
+  borderAlpha: 0.12,
+  borderColor: '#ffffff',
+  outlineAlpha: 0.08,
+  saturation: 1.15,
+};
 
 const fallbackPalette = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#3b82f6', '#94a3b8'];
 
@@ -55,7 +63,7 @@ export function FinancialCharts({ transactions, selectedTransactions, month, hid
 
   return (
     <section className="financial-charts" aria-label="Análises financeiras">
-      <article className="panel history-chart">
+      <GlassCard blur={6} tint={0.76} optics={CHART_GLASS_OPTICS} className="surreal-glass-panel history-chart">
         <header className="panel__header">
           <div>
             <span className="eyebrow">Sua trajetória</span>
@@ -104,9 +112,9 @@ export function FinancialCharts({ transactions, selectedTransactions, month, hid
             </div>
           </>
         )}
-      </article>
+      </GlassCard>
 
-      <article className="panel distribution-chart">
+      <GlassCard blur={6} tint={0.76} optics={CHART_GLASS_OPTICS} className="surreal-glass-panel distribution-chart">
         <header className="panel__header">
           <div>
             <span className="eyebrow">Cada real conta</span>
@@ -201,7 +209,7 @@ export function FinancialCharts({ transactions, selectedTransactions, month, hid
             <span>Registre uma despesa para descobrir seus maiores gastos.</span>
           </div>
         )}
-      </article>
+      </GlassCard>
     </section>
   );
 }

@@ -24,6 +24,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,json}'],
         maximumFileSizeToCacheInBytes: 3000000,
         cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
       },
       manifest: {
         name: 'surReal — Inteligência Financeira',
