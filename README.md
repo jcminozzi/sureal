@@ -15,7 +15,7 @@ O **surReal IQ** adiciona um copiloto financeiro opcional. Ele analisa o recorte
 - Travas rígidas de escopo (foco exclusivo em finanças pessoais e funções reais do surReal), confirmação individual ou em lote e botão de desfazer após aplicar
 - Sugestões dinâmicas de próximos passos adaptadas aos dados e à conversa, além de alertas locais que respeitam o modo privacidade
 - **Motor de IA híbrido (3 camadas):**
-  1. **Servidor surReal (`/.netlify/functions/iq`):** usa a **Gemini Interactions API (`v1`)** (`gemini-4-hydrogen`, `store: false`, sem popup externo e com controle de cotas no servidor) quando `GEMINI_API_KEY` está configurada no Netlify
+  1. **Servidor surReal (`/api/iq`):** roda no Cloudflare Worker (`worker/index.mjs`) ou Netlify Function usando a **Gemini Interactions API (`v1`)** (`gemini-4-hydrogen`, `store: false`, sem popup externo e com controle de cotas no servidor) quando `GEMINI_API_KEY` está configurada
   2. **Chave Gemini própria (BYOK local):** o usuário pode colar uma chave gratuita do Google AI Studio salva apenas no próprio navegador (`store: false`, conexão direta sem carregar scripts de terceiros)
   3. **Fallback gratuito via Puter.js:** disponível automaticamente quando não há servidor nem chave local configurados
 
@@ -25,7 +25,7 @@ Ao usar o chat, apenas o recorte necessário para a pergunta é enviado ao motor
 
 - Identidade visual editorial com trio tipográfico (`Fraunces` para títulos e assinatura *surReal*, `Plus Jakarta Sans` para interface e `JetBrains Mono` para números tabulares e versões)
 - Barra lateral retrátil em vidro escuro acionada por clique (com fechamento por `Escape` ou clique fora), liberando toda a largura da tela, somada a uma barra rápida fluida no topo
-- Painel dedicado de **Versões e pontos de restauração** (`v5.6`): salve snapshots nomeados em 1 clique, alterne entre versões sem perdas (ponto automático antes de trocar, importar ou limpar) e acompanhe o histórico de releases do app
+- Painel dedicado de **Versões e pontos de restauração** (`v5.7`): salve snapshots nomeados em 1 clique, alterne entre versões sem perdas (ponto automático antes de trocar, importar ou limpar) e acompanhe o histórico de releases do app
 - Painel com evolução do resultado mensal, faturas dos cartões e atalhos para receitas, despesas, importação e cartões
 - Agenda com contas atrasadas e compromissos dos próximos 30 dias, independentemente do mês selecionado
 - Lançamento simplificado, com sugestão automática de vencimento pela fatura do cartão e recorrência em opções adicionais
@@ -70,9 +70,9 @@ Os dados financeiros são armazenados localmente no IndexedDB, com fallback para
 
 ### Contas, assinatura e nuvem
 
-O painel inclui comparação interativa de seis meses, distribuição de gastos e primeiros passos guiados. A área **Minha conta** suporta integração opcional com Supabase e Stripe por Netlify Functions. Sem configuração, o aplicativo continua local e não oferece checkout.
+O painel inclui comparação interativa de seis meses, distribuição de gastos e primeiros passos guiados. A área **Minha conta** suporta integração opcional com Supabase e Stripe via Cloudflare Workers (`worker/index.mjs`) ou Netlify Functions. Sem configuração, o aplicativo continua local e não oferece checkout.
 
-Leia [o guia de integração](docs/INTEGRATION.md) para configurar Supabase, Stripe e o motor opcional do surReal IQ via Gemini no servidor (`/.netlify/functions/iq`).
+Leia [o guia de integração](docs/INTEGRATION.md) para configurar Supabase, Stripe e o motor opcional do surReal IQ via Gemini no servidor (`/api/iq`).
 
 Requisitos: Node.js 20 ou mais recente.
 
@@ -108,7 +108,7 @@ src/
 
 ## Compatibilidade
 
-A versão 5.6 mantém internamente a chave de armazenamento `meusgastinhos-storage` (formato de backup v5) para que as atualizações locais e na nuvem não apaguem dados existentes. Backups antigos do **Meus Gastinhos** com `transactions`, `cards` e `exportDate` também podem ser restaurados.
+A versão 5.7 mantém internamente a chave de armazenamento `meusgastinhos-storage` (formato de backup v5) para que as atualizações locais e na nuvem não apaguem dados existentes. Backups antigos do **Meus Gastinhos** com `transactions`, `cards` e `exportDate` também podem ser restaurados.
 
 Os cálculos de empréstimos e compras com juros são estimativas por prestações fixas e capitalização mensal. O custo real pode incluir IOF, seguros, tarifas e outras parcelas do CET informado pela instituição financeira.
 

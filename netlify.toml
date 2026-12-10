@@ -16,6 +16,23 @@
   [headers.values]
     Cache-Control = "no-store"
 
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store"
+
+[[redirects]]
+  from = "/api/account"
+  to = "/.netlify/functions/account"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/iq"
+  to = "/.netlify/functions/iq"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

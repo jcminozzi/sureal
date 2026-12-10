@@ -10,9 +10,19 @@ export interface AppReleaseEntry {
   highlights: string[];
 }
 
-export const CURRENT_APP_VERSION = '5.6.0';
+export const CURRENT_APP_VERSION = '5.7.0';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
+  {
+    version: '5.7.0',
+    tag: 'v5.7.0',
+    title: 'Hospedagem na Edge com Cloudflare Workers',
+    highlights: [
+      'Worker unificado (worker/index.mjs) com Workers Static Assets, SPA fallback e cabeçalhos de segurança',
+      'Rotas portáteis /api/account e /api/iq compatíveis com Cloudflare Workers e Netlify Functions',
+      'Observabilidade nativa na edge e envio do surReal IQ via Gemini Interactions API v1 (store: false)',
+    ],
+  },
   {
     version: '5.6.0',
     tag: 'v5.6.0',

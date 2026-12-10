@@ -8,7 +8,7 @@ import type { BackupData } from '../types';
 interface Configuration { accounts: boolean; billing: boolean; price: null | { amount: number; currency: string; interval: string; intervalCount: number } }
 interface Session { email: string; active: boolean; hasBillingAccount: boolean; cancelAtPeriodEnd: boolean }
 async function api<T>(action: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/.netlify/functions/account?action=${action}`, { credentials: 'same-origin', cache: 'no-store', ...(body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+  const response = await fetch(`/api/account?action=${action}`, { credentials: 'same-origin', cache: 'no-store', ...(body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
   const result = await response.json().catch(() => ({ error: 'Contas online ainda não estão disponíveis neste ambiente.' }));
   if (!response.ok || result.error) throw new Error(result.error || 'Não foi possível concluir. Tente novamente.');
   return result as T;

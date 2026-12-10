@@ -89,7 +89,7 @@ export function resolveActiveProvider(server: ServerIqStatus | null, local: Loca
 
 export async function probeServerIqStatus(): Promise<ServerIqStatus> {
   try {
-    const response = await fetch('/.netlify/functions/iq?action=status', {
+    const response = await fetch('/api/iq?action=status', {
       credentials: 'same-origin',
       cache: 'no-store',
       signal: AbortSignal.timeout(4500),
@@ -247,7 +247,7 @@ export async function executeAiChat(params: {
   localConfig: LocalAiConfig;
 }): Promise<NormalizedAiResult> {
   if (params.provider === 'server') {
-    const response = await fetch('/.netlify/functions/iq', {
+    const response = await fetch('/api/iq', {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
