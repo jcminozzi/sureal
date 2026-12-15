@@ -8,7 +8,12 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Calm, cohesive architectural canvas — subtle atmosphere + hairline grid that stays light and quiet */
+/* Calm, cohesive architectural canvas — subtle atmosphere + hairline grid + zero horizontal overflow */
+html,
+body,
+.app-shell {
+  overflow-x: clip;
+}
 body {
   background-color: #f3f5f6;
   background-image:
@@ -459,7 +464,90 @@ body {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
 }
 
+/* Unified onboarding strip (replaces stacked 3-card row + duplicate banner) */
+.surreal-onboard-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.surreal-onboard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.surreal-onboard-steps button {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(15 35 32 / 10%);
+  background: rgb(255 255 255 / 65%);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+:root[data-theme="dark"] .surreal-onboard-steps button {
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 5%);
+  color: #dbe8e4;
+}
+.surreal-onboard-steps button:hover {
+  border-color: color-mix(in srgb, var(--brand) 48%, transparent);
+  color: var(--brand);
+}
+
+/* Tabular numerals across all monetary metrics & balances */
+.balance-value,
+.activity-row strong,
+.transaction-row__amount,
+.goal-card__values strong,
+.budget-hero__numbers strong,
+.wealth-net strong,
+.wealth-summary strong,
+.metric-chip,
+.panel-total {
+  font-variant-numeric: tabular-nums;
+}
+.balance-card footer strong {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Light-mode treatment for surReal IQ onboarding hero (avoids jarring black box on porcelain light canvas) */
+:root:not([data-theme="dark"]) .iq-onboarding {
+  border: 1px solid rgb(10 110 89 / 14%);
+  background:
+    radial-gradient(540px 300px at 50% 0%, rgb(10 110 89 / 12%), transparent 70%),
+    linear-gradient(180deg, rgb(255 255 255 / 92%) 0%, rgb(242 248 246 / 95%) 100%);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+:root:not([data-theme="dark"]) .iq-onboarding p,
+:root:not([data-theme="dark"]) .iq-onboarding__grid span,
+:root:not([data-theme="dark"]) .iq-consent-note {
+  color: var(--muted);
+}
+:root:not([data-theme="dark"]) .iq-onboarding__grid article {
+  background: rgb(255 255 255 / 78%);
+  border-color: rgb(15 35 32 / 9%);
+  color: var(--ink);
+}
+:root:not([data-theme="dark"]) .iq-onboarding-byok {
+  background: rgb(255 255 255 / 88%);
+  border-color: rgb(15 35 32 / 14%);
+  color: var(--brand);
+}
+:root:not([data-theme="dark"]) .iq-onboarding-byok input {
+  color: var(--ink);
+}
+:root:not([data-theme="dark"]) .iq-onboarding-byok input::placeholder {
+  color: var(--faint);
+}
+
+/* Modal overflow-x clip + concentric aligned inputs & selects */
 dialog.native-modal.modal {
+  overflow-x: clip;
   border: 1px solid rgb(15 35 32 / 11%);
   border-radius: 26px;
   background: rgb(250 251 252 / 86%);
@@ -530,6 +618,44 @@ dialog.native-modal .percent-input {
   border: 1px solid rgb(15 35 32 / 12%);
   background: rgb(255 255 255 / 72%);
   color: var(--ink);
+}
+dialog.native-modal .transaction-form,
+dialog.native-modal .settings-content,
+dialog.native-modal .import-content {
+  overflow-x: clip;
+}
+dialog.native-modal .amount-field input:focus,
+dialog.native-modal .amount-field input:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+dialog.native-modal .category-select > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+dialog.native-modal .category-select select {
+  height: 44px;
+  padding: 0 36px 0 12px;
+  line-height: normal;
+}
+dialog.native-modal .import-row select {
+  height: 37px;
+  padding: 0 10px;
+  line-height: normal;
+}
+/* Concentric unified fields in Goals form */
+.goal-form .field input,
+.goal-form .money-input {
+  height: 42px;
+  border-radius: 13px;
+  border: 1px solid rgb(15 35 32 / 12%);
+  background: rgb(255 255 255 / 78%);
+}
+:root[data-theme="dark"] .goal-form .field input,
+:root[data-theme="dark"] .goal-form .money-input {
+  border-color: rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 5%);
 }
 :root[data-theme="dark"] dialog.native-modal .field input:not([data-glass-host] input),
 :root[data-theme="dark"] dialog.native-modal .field select,
@@ -670,6 +796,19 @@ button:disabled,
 }
 
 @media (max-width: 880px) {
+  .content {
+    padding-bottom: 144px;
+  }
+  .mobile-nav {
+    background: rgb(243 245 246 / 82%) !important;
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    border-top: 1px solid rgb(15 35 32 / 9%);
+  }
+  :root[data-theme="dark"] .mobile-nav {
+    background: rgb(10 14 16 / 84%) !important;
+    border-top-color: rgb(255 255 255 / 10%);
+  }
   .surreal-setup-list {
     grid-template-columns: 1fr;
   }
@@ -683,6 +822,16 @@ button:disabled,
   }
   .app-shell:has(.iq-layout) .mobile-fab-glass {
     display: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .topbar .version-trigger {
+    display: none !important;
+  }
+  .topbar {
+    gap: 8px;
+    padding-inline: 12px;
   }
 }
 

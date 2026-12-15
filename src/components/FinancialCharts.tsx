@@ -5,14 +5,21 @@ import { ArrowDownLeft, ArrowUpRight, ChartNoAxesCombined, EyeOff } from 'lucide
 import { categoryDistribution, monthlyHistory } from '../lib/analytics';
 import { formatCurrency } from '../lib/finance';
 import { getCategoryColor } from '../constants/categories';
+import { useStore } from '../store/useStore';
 import type { Transaction } from '../types';
 import { GlassCard, type GlassOptics } from '@/components/liquid-glass';
 
 const CHART_GLASS_OPTICS: GlassOptics = {
-  borderAlpha: 0.12,
+  borderAlpha: 0.1,
   borderColor: '#ffffff',
-  outlineAlpha: 0.08,
-  saturation: 1.15,
+  outlineAlpha: 0.06,
+  saturation: 1.1,
+  dark: {
+    tintColor: '#12181b',
+    tint: 0.84,
+    borderAlpha: 0.12,
+    outlineAlpha: 0.08,
+  },
 };
 
 const fallbackPalette = ['#10b981', '#6366f1', '#f59e0b', '#ec4899', '#3b82f6', '#94a3b8'];
@@ -24,6 +31,7 @@ export function FinancialCharts({ transactions, selectedTransactions, month, hid
   hidden: boolean;
   onCategory: (label: string) => void;
 }) {
+  const theme = useStore((state) => state.theme);
   const history = monthlyHistory(transactions, month);
   const [selection, setSelection] = useState<string | null>(null);
   const [hoveredSegment, setHoveredSegment] = useState<number | null>(null);
@@ -63,14 +71,13 @@ export function FinancialCharts({ transactions, selectedTransactions, month, hid
 
   return (
     <section className="financial-charts" aria-label="Análises financeiras">
-      <GlassCard blur={6} tint={0.76} optics={CHART_GLASS_OPTICS} className="surreal-glass-panel history-chart">
+      <GlassCard key={`history-${theme}`} blur={6} tint={0.78} optics={CHART_GLASS_OPTICS} className="surreal-glass-panel history-chart">
         <header className="panel__header">
           <div>
-            <span className="eyebrow">Sua trajetória</span>
-            <h2>Um mês melhor que o outro</h2>
-            <p>Entradas e saídas confirmadas nos últimos 6 meses</p>
+            <h2>Evolução de 6 meses</h2>
+            <p>Entradas e saídas confirmadas por mês</p>
           </div>
-          <span className="chart-header-badge"><ChartNoAxesCombined size={20} /></span>
+          <span className="chart-header-badge"><ChartNoAxesCombined size={19} /></span>
         </header>
         {hidden ? (
           <div className="chart-placeholder"><EyeOff size={20} /> Gráfico oculto no modo privacidade</div>
@@ -114,10 +121,9 @@ export function FinancialCharts({ transactions, selectedTransactions, month, hid
         )}
       </GlassCard>
 
-      <GlassCard blur={6} tint={0.76} optics={CHART_GLASS_OPTICS} className="surreal-glass-panel distribution-chart">
+      <GlassCard key={`dist-${theme}`} blur={6} tint={0.78} optics={CHART_GLASS_OPTICS} className="surreal-glass-panel distribution-chart">
         <header className="panel__header">
           <div>
-            <span className="eyebrow">Cada real conta</span>
             <h2>Para onde foi seu dinheiro</h2>
             <p>Despesas pagas e pendentes do mês</p>
           </div>

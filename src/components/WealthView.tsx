@@ -8,10 +8,16 @@ import type { Investment, InvestmentType, LoanDraft, LoanType } from '../types';
 import { GlassActionButton, GlassButton, GlassCard, GlassTabs, type GlassOptics } from '@/components/liquid-glass';
 
 const WEALTH_GLASS_OPTICS: GlassOptics = {
-  borderAlpha: 0.12,
+  borderAlpha: 0.1,
   borderColor: '#ffffff',
-  outlineAlpha: 0.08,
-  saturation: 1.15,
+  outlineAlpha: 0.06,
+  saturation: 1.1,
+  dark: {
+    tintColor: '#12181b',
+    tint: 0.84,
+    borderAlpha: 0.12,
+    outlineAlpha: 0.08,
+  },
 };
 
 const INVESTMENT_TYPES: { value: InvestmentType; label: string }[] = [
@@ -126,24 +132,25 @@ export function WealthView({ hidden }: { hidden: boolean }) {
 
   return (
     <div className="view-stack wealth-view">
-      <section className="wealth-hero"><div><span className="eyebrow">Seu mapa financeiro</span><h2>Patrimônio e dívidas no mesmo lugar.</h2><p>Acompanhe investimentos, empréstimos e o impacto real dos juros sem misturar tudo com os gastos do dia a dia.</p></div><div className="wealth-net"><small>Posição monitorada</small><strong>{formatCurrency(netWorth, hidden)}</strong><span>Investimentos menos parcelas a vencer</span></div></section>
+      <section className="wealth-hero"><div><h2>Patrimônio e dívidas no mesmo lugar.</h2><p>Acompanhe investimentos, empréstimos e o impacto real dos juros sem misturar com os gastos do dia a dia.</p></div><div className="wealth-net"><small>Posição monitorada</small><strong>{formatCurrency(netWorth, hidden)}</strong><span>Investimentos menos parcelas a vencer</span></div></section>
       <section className="wealth-summary"><article><span className="wealth-summary__icon is-green"><LineChart size={20} /></span><small>Valor dos investimentos</small><strong>{formatCurrency(currentValue, hidden)}</strong><em className={gain >= 0 ? 'is-positive' : 'is-negative'}>{gain >= 0 ? '+' : ''}{formatCurrency(gain, hidden)} desde os aportes</em></article><article><span className="wealth-summary__icon is-orange"><Landmark size={20} /></span><small>Parcelas a vencer</small><strong>{formatCurrency(outstandingDebt, hidden)}</strong><em>{store.loans.length} {store.loans.length === 1 ? 'contrato acompanhado' : 'contratos acompanhados'}</em></article></section>
       <GlassTabs<'investments' | 'debts'>
+        key={`wealth-tabs-${store.theme}`}
         aria-label="Seções de patrimônio"
         value={section}
         onValueChange={setSection}
         size="md"
         className="surreal-nav-glass w-max"
-        highlightClassName="surreal-nav-glass-highlight"
+        highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
         options={[
           { value: 'investments', label: 'Investimentos', icon: <TrendingUp size={16} /> },
           { value: 'debts', label: 'Empréstimos e dívidas', icon: <Landmark size={16} /> },
         ]}
       />
       {section === 'investments' && (
-        <GlassCard blur={6} tint={0.76} optics={WEALTH_GLASS_OPTICS} className="surreal-glass-panel wealth-panel">
+        <GlassCard key={`wealth-inv-${store.theme}`} blur={6} tint={0.78} optics={WEALTH_GLASS_OPTICS} className="surreal-glass-panel wealth-panel">
           <header className="panel__header panel__header--wrap">
-            <div><span className="eyebrow">Carteira manual</span><h2>Seus investimentos</h2></div>
+            <div><h2>Seus investimentos</h2><p>Carteira acompanhada manualmente</p></div>
             <GlassActionButton
               material="tinted"
               size="sm"
@@ -170,9 +177,9 @@ export function WealthView({ hidden }: { hidden: boolean }) {
         </GlassCard>
       )}
       {section === 'debts' && (
-        <GlassCard blur={6} tint={0.76} optics={WEALTH_GLASS_OPTICS} className="surreal-glass-panel wealth-panel">
+        <GlassCard key={`wealth-debt-${store.theme}`} blur={6} tint={0.78} optics={WEALTH_GLASS_OPTICS} className="surreal-glass-panel wealth-panel">
           <header className="panel__header panel__header--wrap">
-            <div><span className="eyebrow">Cronogramas claros</span><h2>Empréstimos e financiamentos</h2></div>
+            <div><h2>Empréstimos e financiamentos</h2><p>Cronogramas e impacto dos juros</p></div>
             <GlassActionButton
               material="tinted"
               size="sm"

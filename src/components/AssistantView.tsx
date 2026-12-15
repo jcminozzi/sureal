@@ -679,7 +679,7 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
       <h2>Seu dinheiro começa a conversar.</h2>
       <p>Simule cenários visuais, monte planos completos de orçamento e metas, organize faturas, investimentos e dívidas em linguagem natural — sempre travado ao que o surReal faz e com sua confirmação.</p>
       <div className="iq-onboarding__grid">
-        <article><Bot size={20} /><strong>Gemini 4 & Híbrido</strong><span>Usa o servidor Gemini do surReal (`store: false`, sem popup), sua chave Gemini local ou fallback gratuito.</span></article>
+        <article><Bot size={20} /><strong>Gemini 4 &amp; Híbrido</strong><span>Usa o servidor Gemini do surReal sem retenção no provedor, sua chave Gemini local ou fallback gratuito.</span></article>
         <article><ShieldCheck size={20} /><strong>Travado ao seu controle</strong><span>Só opera recursos reais do surReal, valida cada dado localmente e permite desfazer alterações.</span></article>
         <article><LockKeyhole size={20} /><strong>Envio sob demanda</strong><span>Seus dados só são enviados ao motor escolhido quando você faz uma pergunta.</span></article>
       </div>
@@ -738,12 +738,13 @@ export function AssistantView({ onNotice }: { onNotice: (message: string, undo?:
           </div>
           <div className="iq-chat__header-tools">
             <GlassTabs<AssistantMode>
+              key={`iq-mode-${store.theme}`}
               aria-label="Modo do copiloto"
               value={mode}
               onValueChange={(nextMode) => { setMode(nextMode); setDynamicSuggestions([]); }}
               size="sm"
               className="surreal-iq-modes-glass"
-              highlightClassName="surreal-nav-glass-highlight"
+              highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
               options={MODE_OPTIONS.map((option) => ({
                 value: option.id,
                 label: option.label,

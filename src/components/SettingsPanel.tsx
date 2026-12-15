@@ -132,18 +132,19 @@ export function SettingsPanel({ onClose, onOpenImporter, onOpenVersions, initial
   return (
     <Modal className="settings-modal" labelledBy="settings-title" onClose={onClose}>
         <header className="modal__header">
-          <div><span className="eyebrow">Preferências e segurança</span><h2 id="settings-title">Configurações</h2></div>
+          <div><h2 id="settings-title">Configurações</h2></div>
           <button className="icon-button" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
         </header>
 
         <div className="px-6 pt-4">
           <GlassTabs<SettingsSection>
+            key={`settings-tabs-${store.theme}`}
             aria-label="Seções das configurações"
             value={section}
             onValueChange={(next) => { setSection(next); setMessage(''); }}
             size="md"
-            className="surreal-nav-glass w-full"
-            highlightClassName="surreal-nav-glass-highlight"
+            className="surreal-nav-glass w-full [&>button]:flex-1"
+            highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
             options={[
               { value: 'profile', label: 'Perfil', icon: <UserRound size={15} /> },
               { value: 'cards', label: 'Cartões', icon: <CreditCard size={15} /> },
@@ -168,14 +169,15 @@ export function SettingsPanel({ onClose, onOpenImporter, onOpenVersions, initial
             <div className="surreal-settings-switches">
               <div className="surreal-settings-switch-row">
                 <div>
-                  <strong>Tema escuro (Liquid Glass Obsidian)</strong>
+                  <strong>Tema escuro (Obsidian Glass)</strong>
                   <small>Realça o brilho especular e a refração das lentes de vidro.</small>
                 </div>
                 <GlassSwitch
+                  label=""
                   checked={store.theme === 'dark'}
                   onChange={(dark) => store.setTheme(dark ? 'dark' : 'light')}
                   theme={store.theme}
-                  color="#10b981"
+                  color="#14b88a"
                   size="md"
                 />
               </div>
@@ -185,10 +187,11 @@ export function SettingsPanel({ onClose, onOpenImporter, onOpenVersions, initial
                   <small>Oculta valores em reais em todo o painel e nos gráficos.</small>
                 </div>
                 <GlassSwitch
+                  label=""
                   checked={store.isPrivacyMode}
                   onChange={(hidden) => store.setIsPrivacyMode(hidden)}
                   theme={store.theme}
-                  color="#3b82f6"
+                  color="#14b88a"
                   size="md"
                 />
               </div>

@@ -160,18 +160,19 @@ export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSe
   return (
     <Modal className="transaction-modal" labelledBy="transaction-title" onClose={onClose}>
         <header className="modal__header">
-          <div><span className="eyebrow">{transaction ? 'Editar lançamento' : 'Novo lançamento'}</span><h2 id="transaction-title">{transaction ? transaction.description : type === 'expense' ? 'Registrar despesa' : 'Registrar receita'}</h2></div>
+          <div><h2 id="transaction-title">{transaction ? transaction.description : type === 'expense' ? 'Registrar despesa' : 'Registrar receita'}</h2></div>
           <button className="icon-button" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
         </header>
 
         <form onSubmit={submit} className="transaction-form">
           <GlassTabs<TransactionType>
+            key={`tx-form-type-${theme}`}
             aria-label="Tipo do lançamento"
             value={type}
             onValueChange={changeType}
             size="md"
             className="surreal-nav-glass w-full [&>button]:flex-1"
-            highlightClassName="surreal-nav-glass-highlight"
+            highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
             options={[
               { value: 'expense', label: 'Despesa' },
               { value: 'income', label: 'Receita' },
@@ -266,7 +267,7 @@ export function TransactionForm({ cards, transaction, seriesCount = 1, pendingSe
                   <small>Ideal para salário, aluguel e assinaturas.</small>
                 </div>
               </div>
-              <GlassSwitch checked={repeatMonthly} onChange={setRepeatMonthly} theme={theme} color="#10b981" size="sm" />
+              <GlassSwitch label="" checked={repeatMonthly} onChange={setRepeatMonthly} theme={theme} color="#14b88a" size="sm" />
             </div>
           )}
           </div>}

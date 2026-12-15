@@ -63,7 +63,6 @@ export function VersionsPanel({ onClose, onNotice }: { onClose: () => void; onNo
     <Modal className="settings-modal versions-modal" labelledBy="versions-title" onClose={onClose}>
       <header className="modal__header">
         <div>
-          <span className="eyebrow">Histórico e controle</span>
           <h2 id="versions-title">Versões do surReal</h2>
         </div>
         <button className="icon-button" onClick={onClose} aria-label="Fechar versões"><X size={20} /></button>
@@ -71,12 +70,13 @@ export function VersionsPanel({ onClose, onNotice }: { onClose: () => void; onNo
 
       <div className="px-6 pt-4">
         <GlassTabs<'snapshots' | 'releases'>
+          key={`versions-tabs-${store.theme}`}
           aria-label="Abas de versões"
           value={tab}
           onValueChange={(next) => { setTab(next); setFeedback(''); }}
           size="md"
           className="surreal-nav-glass w-full [&>button]:flex-1"
-          highlightClassName="surreal-nav-glass-highlight"
+          highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
           options={[
             { value: 'snapshots', label: `Seus dados (${store.snapshots.length})`, icon: <History size={15} /> },
             { value: 'releases', label: `Versões do app (v${CURRENT_APP_VERSION})`, icon: <GitBranch size={15} /> },

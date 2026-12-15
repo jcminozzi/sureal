@@ -10,9 +10,19 @@ export interface AppReleaseEntry {
   highlights: string[];
 }
 
-export const CURRENT_APP_VERSION = '5.9.1';
+export const CURRENT_APP_VERSION = '6.0.0';
 
 export const APP_RELEASES: AppReleaseEntry[] = [
+  {
+    version: '6.0.0',
+    tag: 'v6.0.0',
+    title: 'Checkup Visual Completo & Design Engineering',
+    highlights: [
+      'Sincronização nativa da classe .dark para GlassCard e GlassTabs (zero cards brancos ou abas sem contraste no modo escuro) e tempo de animação rápido (setGlassTempo quick)',
+      'Corte de ruído visual: remoção de eyebrows repetitivos, onboarding unificado em faixa única, ícones contextuais nos estados vazios e raios concêntricos nos campos',
+      'Correção de overflow horizontal em modais e mobile 390px, alinhamento vertical de selects, remoção de rótulo em inglês nos switches e adaptação clara do onboarding do surReal IQ',
+    ],
+  },
   {
     version: '5.9.1',
     tag: 'v5.9.1',

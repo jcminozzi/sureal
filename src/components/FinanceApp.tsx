@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { addMonths, format, isSameMonth, parseISO, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Check, CreditCard, Eye, EyeOff, FileUp, Flag, Gauge, History, LayoutDashboard, Landmark, ListFilter, LockKeyhole, Menu, Minus, Moon, Plus, Search, Settings, Sparkles, Sun, Target, Trash2, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, Check, CreditCard, Eye, EyeOff, FileUp, Flag, Gauge, History, LayoutDashboard, Landmark, ListFilter, LockKeyhole, Menu, Minus, Moon, Plus, ReceiptText, Search, Settings, Sparkles, Sun, Target, Trash2, Wallet, X } from 'lucide-react';
 import { CATEGORIES, EXPENSE_CATEGORIES } from '../constants/categories';
 import {
   createTransactionSeries,
@@ -56,10 +56,10 @@ const formatDate = (date: string) => {
   }
 };
 
-function EmptyState({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+function EmptyState({ title, text, action, icon }: { title: string; text: string; action?: React.ReactNode; icon?: React.ReactNode }) {
   return (
     <div className="empty-state">
-      <span className="empty-state__icon" aria-hidden="true"><Wallet size={24} /></span>
+      <span className="empty-state__icon" aria-hidden="true">{icon ?? <ReceiptText size={22} />}</span>
       <h3>{title}</h3>
       <p>{text}</p>
       {action}
@@ -202,6 +202,7 @@ export function FinanceApp() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = store.theme;
+    document.documentElement.classList.toggle('dark', store.theme === 'dark');
   }, [store.theme]);
 
   useEffect(() => {
@@ -420,12 +421,13 @@ export function FinanceApp() {
             </GlassButton>
 
             <GlassTabs<View>
+              key={`nav-${store.theme}`}
               aria-label="Navegação rápida"
               value={view}
               onValueChange={setView}
               size="sm"
               className="surreal-nav-glass"
-              highlightClassName="surreal-nav-glass-highlight"
+              highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
               options={navItems.map((item) => ({
                 value: item.id,
                 label:
@@ -511,9 +513,8 @@ export function FinanceApp() {
         <main className="content" id="main-content" tabIndex={-1}>
           <div className="page-toolbar">
             <div className="page-heading-group">
-              <span className="eyebrow">Finanças pessoais · {store.userName || 'seu espaço'}</span>
               <h1 className="page-heading">{activeNav.label}</h1>
-              <p>{view === 'assistant' ? 'Converse, simule cenários e aja com confirmação.' : view === 'overview' ? 'Seu mês, em perspectiva editorial.' : view === 'transactions' ? 'Encontre, filtre e organize cada movimento.' : 'Organize hoje. Planeje o próximo passo.'}</p>
+              <p>{view === 'assistant' ? 'Converse, simule cenários e aja com confirmação.' : view === 'overview' ? `${store.userName ? `${store.userName}, s` : 'S'}eu mês em perspectiva.` : view === 'transactions' ? 'Encontre, filtre e organize cada movimento.' : 'Organize hoje. Planeje o próximo passo.'}</p>
             </div>
           {view !== 'assistant' && view !== 'goals' && view !== 'wealth' &&
           <section className="surreal-month-bar" aria-label="Escolher mês">
@@ -553,20 +554,21 @@ export function FinanceApp() {
 
           {view === 'transactions' && (
             <GlassCard
+              key={`tx-${store.theme}`}
               blur={6}
-              tint={0.76}
-              optics={{ borderAlpha: 0.12, borderColor: '#ffffff', outlineAlpha: 0.08, saturation: 1.15 }}
+              tint={0.78}
+              optics={{ borderAlpha: 0.1, borderColor: '#ffffff', outlineAlpha: 0.06, saturation: 1.1, dark: { tintColor: '#12181b', tint: 0.84, borderAlpha: 0.12 } }}
               className="surreal-glass-panel transactions-panel"
             >
               <header className="panel__header panel__header--wrap">
-                <div><span className="eyebrow">{filteredTransactions.length} lançamentos · {allMonths ? 'Todo o histórico' : currentMonthLabel}</span><h2>Seus lançamentos</h2></div>
+                <div><h2>Seus lançamentos</h2><p>{filteredTransactions.length} {filteredTransactions.length === 1 ? 'lançamento' : 'lançamentos'} · {allMonths ? 'Todo o histórico' : currentMonthLabel}</p></div>
                 <div className="panel-actions">
                   <GlassButton material="clear" size="sm" icon={<FileUp size={15} />} iconPosition="start" onClick={() => setImportOpen(true)}>Importar extrato</GlassButton>
                   <GlassActionButton
                     material="tinted"
                     size="sm"
                     resetAfter={650}
-                    className="bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]"
+                    className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
                     icon={<Plus size={15} />}
                     onAction={() => openNewTransaction()}
                   >
@@ -580,17 +582,18 @@ export function FinanceApp() {
                   onChange={setAllMonths}
                   label="Todo o histórico"
                   theme={store.theme}
-                  color="#10b981"
+                  color="#14b88a"
                   size="sm"
                 />
                 <div className="surreal-tx-glass-filters">
                   <GlassTabs<TransactionFilter>
+                    key={`tx-type-${store.theme}`}
                     aria-label="Filtrar por tipo"
                     value={typeFilter}
                     onValueChange={setTypeFilter}
                     size="sm"
                     className="surreal-nav-glass"
-                    highlightClassName="surreal-nav-glass-highlight"
+                    highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
                     options={[
                       { value: 'all', label: 'Todos' },
                       { value: 'expense', label: 'Saídas' },
@@ -598,12 +601,13 @@ export function FinanceApp() {
                     ]}
                   />
                   <GlassTabs<StatusFilter>
+                    key={`tx-status-${store.theme}`}
                     aria-label="Filtrar por status"
                     value={statusFilter}
                     onValueChange={setStatusFilter}
                     size="sm"
                     className="surreal-nav-glass"
-                    highlightClassName="surreal-nav-glass-highlight"
+                    highlightClassName="surreal-nav-glass-highlight bg-white/95 dark:bg-white/15"
                     options={[
                       { value: 'all', label: 'Qualquer status' },
                       { value: 'paid', label: 'Pagos' },
@@ -656,29 +660,27 @@ export function FinanceApp() {
 
           {view === 'budgets' && (
             <div className="view-stack">
-              <section className="budget-hero"><div><span className="eyebrow">Planejamento mensal</span><h2>Planeje antes de gastar.</h2><p>Os limites se repetem todo mês. Despesas pagas e pendentes entram na conta.</p></div><div className="budget-hero__numbers"><span><small>Planejado</small><strong>{formatCurrency(totalBudget, store.isPrivacyMode)}</strong></span><span><small>Comprometido</small><strong>{formatCurrency(budgetedSpent, store.isPrivacyMode)}</strong></span></div></section>
+              <section className="budget-hero"><div><h2>Planeje antes de gastar.</h2><p>Os limites se repetem todo mês. Despesas pagas e pendentes entram na conta.</p></div><div className="budget-hero__numbers"><span><small>Planejado</small><strong>{formatCurrency(totalBudget, store.isPrivacyMode)}</strong></span><span><small>Comprometido</small><strong>{formatCurrency(budgetedSpent, store.isPrivacyMode)}</strong></span></div></section>
               <section className="budget-grid">{EXPENSE_CATEGORIES.map((category) => <BudgetRow key={`${category.id}-${store.budgets[category.label] ?? 0}`} category={category} amount={store.budgets[category.label] ?? 0} spent={categorySpending[category.label] ?? 0} hidden={store.isPrivacyMode} onSave={(amount) => { store.setBudget(category.label, amount); setNotice({ message: 'Limite atualizado.' }); }} />)}</section>
             </div>
           )}
 
           {view === 'goals' && (
             <div className="view-stack">
-              <section className="goal-hero"><div><span className="eyebrow">Planos com propósito</span><h2>Planos que saem do papel.</h2><p>Crie metas e atualize o progresso sempre que guardar um valor.</p></div><Flag size={48} /></section>
+              <section className="goal-hero"><div><h2>Planos que saem do papel.</h2><p>Crie metas e atualize o progresso sempre que guardar um valor.</p></div><Flag size={42} /></section>
               <GlassCard
+                key={`goal-form-${store.theme}`}
                 blur={6}
-                tint={0.76}
-                optics={{ borderAlpha: 0.12, borderColor: '#ffffff', outlineAlpha: 0.08, saturation: 1.15 }}
+                tint={0.78}
+                optics={{ borderAlpha: 0.1, borderColor: '#ffffff', outlineAlpha: 0.06, saturation: 1.1, dark: { tintColor: '#12181b', tint: 0.84, borderAlpha: 0.12 } }}
                 className="surreal-glass-panel"
               >
                 <form className="goal-form" onSubmit={addGoal}>
                   <label className="field">
                     <span>Nome da meta</span>
-                    <GlassInput
-                      size="md"
-                      className="w-full"
+                    <input
                       value={goalName}
-                      onValueChange={setGoalName}
-                      clearLabel="Limpar nome da meta"
+                      onChange={(event) => setGoalName(event.target.value)}
                       placeholder="Ex.: viagem, reserva, notebook"
                     />
                   </label>
@@ -699,7 +701,7 @@ export function FinanceApp() {
                   </GlassButton>
                 </form>
               </GlassCard>
-              {store.goals.length === 0 ? <GlassCard blur={6} tint={0.76} optics={{ borderAlpha: 0.12, borderColor: '#ffffff', outlineAlpha: 0.08, saturation: 1.15 }} className="surreal-glass-panel"><EmptyState title="Nenhuma meta ainda" text="Escolha algo importante para você e acompanhe cada passo." /></GlassCard> : <section className="goals-grid">{store.goals.map((goal) => <GoalCard key={goal.id} goal={goal} hidden={store.isPrivacyMode} onUpdate={(changes, msg) => { store.updateGoal(goal.id, changes); setNotice({ message: msg ?? 'Meta atualizada.' }); }} onDelete={() => window.confirm(`Excluir a meta “${goal.name}”?`) && store.deleteGoal(goal.id)} />)}</section>}
+              {store.goals.length === 0 ? <GlassCard key={`goal-empty-${store.theme}`} blur={6} tint={0.78} optics={{ borderAlpha: 0.1, borderColor: '#ffffff', outlineAlpha: 0.06, saturation: 1.1, dark: { tintColor: '#12181b', tint: 0.84, borderAlpha: 0.12 } }} className="surreal-glass-panel"><EmptyState icon={<Target size={22} />} title="Nenhuma meta ainda" text="Defina um objetivo acima para acompanhar seus aportes mês a mês." /></GlassCard> : <section className="goals-grid">{store.goals.map((goal) => <GoalCard key={goal.id} goal={goal} hidden={store.isPrivacyMode} onUpdate={(changes, msg) => { store.updateGoal(goal.id, changes); setNotice({ message: msg ?? 'Meta atualizada.' }); }} onDelete={() => window.confirm(`Excluir a meta “${goal.name}”?`) && store.deleteGoal(goal.id)} />)}</section>}
             </div>
           )}
 

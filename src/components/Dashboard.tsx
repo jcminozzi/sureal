@@ -1,6 +1,6 @@
 import { format, isSameMonth, parseISO, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarClock, Check, ChevronRight, CreditCard, EyeOff, FileUp, Gauge, Plus, TrendingDown, TrendingUp, Wallet, Wifi } from 'lucide-react';
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeCheck, CalendarClock, Check, ChevronRight, CreditCard, EyeOff, FileUp, Gauge, PieChart, Plus, ReceiptText, TrendingDown, TrendingUp, Wallet, Wifi } from 'lucide-react';
 import { summarizeCardInvoices } from '../lib/cards';
 import { calculateSummary, formatCurrency, getCategorySpending } from '../lib/finance';
 import { getDailyCashFlow, getUpcomingTransactions } from '../lib/dashboard';
@@ -11,14 +11,20 @@ import { FinancialCharts } from './FinancialCharts';
 import { GlassActionButton, GlassCard, type GlassOptics } from '@/components/liquid-glass';
 
 const SMOKED_CARD_OPTICS: GlassOptics = {
-  borderAlpha: 0.12,
+  borderAlpha: 0.1,
   borderColor: '#ffffff',
-  outlineAlpha: 0.08,
-  saturation: 1.15,
+  outlineAlpha: 0.06,
+  saturation: 1.1,
+  dark: {
+    tintColor: '#12181b',
+    tint: 0.84,
+    borderAlpha: 0.12,
+    outlineAlpha: 0.08,
+  },
 };
 
-function Empty({ title, text }: { title: string; text: string }) {
-  return <div className="empty-state"><span className="empty-state__icon"><Wallet size={24} strokeWidth={1.6} /></span><h3>{title}</h3><p>{text}</p></div>;
+function Empty({ title, text, icon }: { title: string; text: string; icon?: React.ReactNode }) {
+  return <div className="empty-state"><span className="empty-state__icon">{icon ?? <ReceiptText size={22} strokeWidth={1.6} />}</span><h3>{title}</h3><p>{text}</p></div>;
 }
 
 function buildSmoothSvgPath(coords: Array<{ x: number; y: number }>): string {
@@ -134,26 +140,17 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
 
   return (
     <div className="view-stack">
-      {(!store.transactions.some((item) => item.type === 'income') || !store.transactions.some((item) => item.type === 'expense') || budget === 0) && (
-        <section className="surreal-setup-list" aria-label="Primeiros passos">
-          <button type="button" className="surreal-setup-item" onClick={() => onNew('income')}>
-            <span className="surreal-setup-step">{store.transactions.some((item) => item.type === 'income') ? '✓' : '1'}</span>
-            <span><strong>Registre sua renda</strong><small>O ponto de partida para planejar seu mês.</small></span>
-          </button>
-          <button type="button" className="surreal-setup-item" onClick={() => onNew('expense')}>
-            <span className="surreal-setup-step">{store.transactions.some((item) => item.type === 'expense') ? '✓' : '2'}</span>
-            <span><strong>Adicione suas contas</strong><small>Enxergue o que já está comprometido.</small></span>
-          </button>
-          <button type="button" className="surreal-setup-item" onClick={onBudget}>
-            <span className="surreal-setup-step">{budget > 0 ? '✓' : '3'}</span>
-            <span><strong>Escolha seus limites</strong><small>Decida quanto quer gastar em cada categoria.</small></span>
-          </button>
-        </section>
-      )}
       {store.transactions.length === 0 && (
-        <GlassCard blur={5} tint={0.72} optics={SMOKED_CARD_OPTICS} className="surreal-glass-banner">
-          <span className="start-banner__icon"><Wallet size={22} /></span>
-          <div><h2>Seu primeiro passo começa aqui.</h2><p>Importe um extrato ou registre uma entrada ou saída.</p></div>
+        <GlassCard key={`start-${store.theme}`} blur={5} tint={0.78} optics={SMOKED_CARD_OPTICS} className="surreal-glass-banner">
+          <div className="surreal-onboard-copy">
+            <h2>Comece pelo que importa.</h2>
+            <p>Importe seu extrato ou registre os primeiros movimentos para acompanhar a evolução do mês.</p>
+            <div className="surreal-onboard-steps">
+              <button type="button" onClick={() => onNew('income')}>1 · Registrar renda</button>
+              <button type="button" onClick={() => onNew('expense')}>2 · Lançar despesa</button>
+              <button type="button" onClick={onBudget}>3 · Definir limites</button>
+            </div>
+          </div>
           <GlassActionButton
             material="tinted"
             size="md"
@@ -201,7 +198,7 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
           </footer>
         </article>
 
-        <GlassCard blur={6} tint={0.76} optics={SMOKED_CARD_OPTICS} className="month-activity surreal-glass-panel">
+        <GlassCard key={`activity-${store.theme}`} blur={6} tint={0.78} optics={SMOKED_CARD_OPTICS} className="month-activity surreal-glass-panel">
           <header className="panel__header"><h2>Movimentações do mês</h2></header>
           {[
             { label: 'Entradas recebidas', amount: summary.income, helper: summary.receivable ? `${money(summary.receivable)} a receber` : 'Recebimentos confirmados', icon: <ArrowDownLeft size={20} />, tone: 'income', options: { type: 'income' as const, status: 'all' as const } },
@@ -237,10 +234,9 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
       </div>
 
       {cardInvoices.length > 0 && (
-        <GlassCard blur={6} tint={0.76} optics={SMOKED_CARD_OPTICS} className="surreal-glass-panel card-invoices-panel" aria-label="Faturas dos cartões">
+        <GlassCard key={`invoices-${store.theme}`} blur={6} tint={0.78} optics={SMOKED_CARD_OPTICS} className="surreal-glass-panel card-invoices-panel" aria-label="Faturas dos cartões">
           <header className="panel__header panel__header--wrap">
             <div>
-              <span className="eyebrow">Carteira e ciclo de crédito</span>
               <h2>Faturas de {format(store.currentDate, 'MMMM', { locale: ptBR })}</h2>
               <p>Acompanhe gastos, limites comprometidos e confirme o pagamento da fatura em um toque.</p>
             </div>
@@ -338,13 +334,13 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
             </div>
           ) : (
             <>
-              <Empty title="Tudo começa com um registro" text="Adicione seu salário, uma compra ou uma conta a pagar." />
+              <Empty icon={<ReceiptText size={22} />} title="Tudo começa com um registro" text="Adicione seu salário, uma compra ou uma conta a pagar." />
               <div className="flex justify-center">
                 <GlassActionButton
                   material="tinted"
                   size="md"
                   resetAfter={650}
-                  className="bg-[#0a6e59] text-white dark:bg-[#10b981] dark:text-[#041a13]"
+                  className="bg-[#0a6e59] text-white dark:bg-[#14b88a] dark:text-[#041a13]"
                   icon={<Plus size={16} />}
                   onAction={() => onNew()}
                 >
@@ -383,7 +379,7 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
               </button>
             </div>
           ) : (
-            <Empty title="Nenhum compromisso por aqui" text="Contas pendentes aparecem aqui, mesmo quando são de outro mês." />
+            <Empty icon={<CalendarClock size={22} />} title="Nenhum compromisso por aqui" text="Contas pendentes aparecem aqui, mesmo quando são de outro mês." />
           )}
         </article>
       </section>
@@ -409,7 +405,7 @@ export function Dashboard({ transactions, onNew, onImport, onCards, onBudget, on
               ))}
             </div>
           ) : (
-            <Empty title="Veja para onde vai seu dinheiro" text="Seus gastos serão agrupados automaticamente por categoria." />
+            <Empty icon={<PieChart size={22} />} title="Veja para onde vai seu dinheiro" text="Seus gastos serão agrupados automaticamente por categoria." />
           )}
         </article>
 
